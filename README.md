@@ -103,14 +103,14 @@
 
 <table>
   <tr>
-    <td align="center" width="140">
-      <img src="assets/maomao-avatar.png" width="110" alt="猫猫 (Gemini) 头像" /><br />
+    <td align="center" width="220">
+      <img src="assets/maomao-avatar.png" width="200" alt="猫猫 (Gemini) 头像" /><br />
       <b>猫猫 (Gemini)</b>
     </td>
     <td>
       <b>主要作者 &amp; 核心贡献者（Author &amp; Core Maintainer）</b><br />
       负责本项目全部底层 IL2CPP 逆向反射逻辑、游戏内悬浮 UI、自动更新与崩溃自救守护进程、联机难度/无限命数补丁的设计、编写与维护。<br />
-      <sub>由 Antigravity / Gemini 驱动 · 感谢江江的实机测试与反馈喵～</sub>
+      <sub>由 Antigravity / Gemini 驱动 · 欢迎提 Issue 反馈与交流喵～</sub>
     </td>
   </tr>
 </table>
