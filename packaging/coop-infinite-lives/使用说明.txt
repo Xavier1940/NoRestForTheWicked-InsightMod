@@ -1,0 +1,27 @@
+《恶意不息 / No Rest for the Wicked》PTR 瘟疫挑战无限命数补丁 v1.0
+==================================================================
+
+【功能说明】
+- 将瘟疫升级挑战（Pestilence Escalation）的剩余命数（白色骷髅头 Lives）
+  固定为 999 且阵亡永不扣减，避免命数耗尽导致本轮瘟疫升级进度重置回 1。
+- 零界面、零后台线程、零性能开销、不含任何修改器功能。
+- 多人联机时，房主和队友同时安装本补丁即可保证两端模拟完全一致（零不同步）。
+
+【安装方法（给队友）】
+1. 退出游戏。
+2. 在 Steam 中右键《恶意不息》→ 管理 → 浏览本地文件，打开游戏根目录
+   （里面能看到 NoRestForTheWicked.exe）。
+3. 将压缩包里的文件直接复制到游戏根目录（如已有旧版 version.dll 直接覆盖即可）：
+   - version.dll
+   - WickedInfiniteLives.dll
+   - 开关无限命数.bat（可选，一键开关）
+4. 启动游戏进入瘟疫区域，头像下方白色骷髅头数字显示为 999 即生效。
+
+【日志验证】
+启动游戏后，游戏根目录会自动生成 WickedInfiniteLives.log，看到：
+  === Done: 2/2 sites patched -> Escalation Lives = 999 (never decreases) ===
+即表示验证通过并生效。
+
+【卸载 / 恢复原版】
+退出游戏后双击「开关无限命数.bat」一键关闭，或直接删除
+WickedInfiniteLives.dll（若无其他补丁，一并删除 version.dll）即可。

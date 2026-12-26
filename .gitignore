@@ -1,0 +1,12 @@
+# Build & runtime outputs
+dist/
+*.log
+*.o
+*.obj
+*.pdb
+*.disabled
+WickedBuilds.json
+WickedUpdateStatus.json
+.vs/
+.vscode/
+__pycache__/

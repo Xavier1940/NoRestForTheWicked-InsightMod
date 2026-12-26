@@ -1,0 +1,824 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace WickedUpdater
+{
+    sealed class ReleaseInfo
+    {
+        public string TagName = "";
+        public string Version = "";
+        public string Name = "";
+        public string Body = "";
+        public string HtmlUrl = "";
+        public string AssetName = "";
+        public string DownloadUrl = "";
+    }
+
+    static class VersionHelper
+    {
+        public static string Normalize(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "0.0.0";
+            string s = raw.Trim();
+            if (s.StartsWith("v", StringComparison.OrdinalIgnoreCase)) s = s.Substring(1);
+            int dash = s.IndexOf('-');
+            if (dash > 0) s = s.Substring(0, dash);
+            return s.Trim();
+        }
+
+        public static bool IsNewer(string remoteRaw, string localRaw)
+        {
+            Version vr, vl;
+            if (!Version.TryParse(PadVersion(Normalize(remoteRaw)), out vr)) return false;
+            if (!Version.TryParse(PadVersion(Normalize(localRaw)), out vl)) return true;
+            return vr > vl;
+        }
+
+        private static string PadVersion(string v)
+        {
+            string[] parts = v.Split('.');
+            if (parts.Length == 1) return parts[0] + ".0.0";
+            if (parts.Length == 2) return parts[0] + "." + parts[1] + ".0";
+            return parts[0] + "." + parts[1] + "." + parts[2];
+        }
+    }
+
+    static class GitHubApi
+    {
+        public const string Repo = "Xavier1940/NoRestForTheWicked-InsightMod";
+        public const string ReleasesPage = "https://github.com/" + Repo + "/releases";
+        private static readonly string LatestApiUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
+
+        static GitHubApi()
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+            }
+            catch { }
+        }
+
+        public static ReleaseInfo FetchLatest(out string error)
+        {
+            error = null;
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(LatestApiUrl);
+                req.Method = "GET";
+                req.UserAgent = "WickedInsightUpdater/1.0 (Maomao-Gemini)";
+                req.Accept = "application/vnd.github+json";
+                req.Timeout = 10000;
+                req.ReadWriteTimeout = 10000;
+
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string json = sr.ReadToEnd();
+                    return ParseReleaseJson(json);
+                }
+            }
+            catch (WebException we)
+            {
+                if (we.Response != null)
+                {
+                    var hr = we.Response as HttpWebResponse;
+                    if (hr != null && (int)hr.StatusCode == 404)
+                    {
+                        error = "GitHub 仓库暂无正式 Release 发布版本。";
+                        return null;
+                    }
+                }
+                error = "连接 GitHub 检查更新失败：" + we.Message;
+                return null;
+            }
+            catch (Exception ex)
+            {
+                error = "检查更新异常：" + ex.Message;
+                return null;
+            }
+        }
+
+        private static string ExtractJsonStr(string json, string key)
+        {
+            var m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
+            if (!m.Success) return "";
+            return UnescapeJsonString(m.Groups[1].Value);
+        }
+
+        private static string UnescapeJsonString(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '\\' && i + 1 < s.Length)
+                {
+                    char n = s[++i];
+                    if (n == 'n') sb.Append('\n');
+                    else if (n == 'r') sb.Append('\r');
+                    else if (n == 't') sb.Append('\t');
+                    else if (n == '"') sb.Append('"');
+                    else if (n == '\\') sb.Append('\\');
+                    else if (n == '/') sb.Append('/');
+                    else if (n == 'u' && i + 4 < s.Length)
+                    {
+                        string hex = s.Substring(i + 1, 4);
+                        int code;
+                        if (int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out code))
+                        {
+                            sb.Append((char)code);
+                            i += 4;
+                        }
+                    }
+                    else sb.Append(n);
+                }
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        private static ReleaseInfo ParseReleaseJson(string json)
+        {
+            var info = new ReleaseInfo();
+            info.TagName = ExtractJsonStr(json, "tag_name");
+            info.Version = VersionHelper.Normalize(info.TagName);
+            info.Name = ExtractJsonStr(json, "name");
+            info.Body = ExtractJsonStr(json, "body");
+            info.HtmlUrl = ExtractJsonStr(json, "html_url");
+            if (string.IsNullOrEmpty(info.HtmlUrl)) info.HtmlUrl = ReleasesPage;
+
+            // Find all assets with browser_download_url
+            var urlMatches = Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
+            string fallbackZip = "";
+            foreach (Match m in urlMatches)
+            {
+                string u = UnescapeJsonString(m.Groups[1].Value);
+                if (!u.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.IsNullOrEmpty(fallbackZip)) fallbackZip = u;
+                string decoded = Uri.UnescapeDataString(u);
+                if (decoded.IndexOf("修改器", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    decoded.IndexOf("Insight", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    decoded.IndexOf("Trainer", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    info.DownloadUrl = u;
+                    info.AssetName = Path.GetFileName(decoded);
+                    break;
+                }
+            }
+            if (string.IsNullOrEmpty(info.DownloadUrl) && !string.IsNullOrEmpty(fallbackZip))
+            {
+                info.DownloadUrl = fallbackZip;
+                info.AssetName = Path.GetFileName(Uri.UnescapeDataString(fallbackZip));
+            }
+            return info;
+        }
+
+        public static bool DownloadWithFallback(string rawUrl, string destPath, Action<int, string> onProgress, out string error)
+        {
+            error = null;
+            string[] candidates = new[]
+            {
+                rawUrl,
+                "https://ghfast.top/" + rawUrl,
+                "https://gh-proxy.com/" + rawUrl
+            };
+
+            string lastErr = "";
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                string url = candidates[i];
+                string label = i == 0 ? "直连 GitHub 下载中..." : ("直连超时，尝试加速线路 " + i + " 下载中...");
+                if (onProgress != null) onProgress(5, label);
+                try
+                {
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Method = "GET";
+                    req.UserAgent = "WickedInsightUpdater/1.0";
+                    req.Timeout = 15000;
+                    req.ReadWriteTimeout = 20000;
+                    req.AllowAutoRedirect = true;
+
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var st = resp.GetResponseStream())
+                    using (var fs = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        long total = resp.ContentLength;
+                        byte[] buf = new byte[32768];
+                        long readTotal = 0;
+                        int n;
+                        while ((n = st.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            fs.Write(buf, 0, n);
+                            readTotal += n;
+                            if (total > 0 && onProgress != null)
+                            {
+                                int pct = (int)Math.Min(95, Math.Max(5, (readTotal * 90) / total + 5));
+                                onProgress(pct, string.Format("{0} ({1:0.0} / {2:0.0} MB)", label, readTotal / 1048576.0, total / 1048576.0));
+                            }
+                            else if (onProgress != null)
+                            {
+                                onProgress(50, string.Format("{0} ({1:0.0} MB)", label, readTotal / 1048576.0));
+                            }
+                        }
+                    }
+
+                    var fi = new FileInfo(destPath);
+                    if (fi.Exists && fi.Length > 1024)
+                    {
+                        if (onProgress != null) onProgress(100, "下载完成，校验压缩包...");
+                        return true;
+                    }
+                    lastErr = "下载的文件过小或损坏";
+                }
+                catch (Exception ex)
+                {
+                    lastErr = ex.Message;
+                }
+            }
+            error = "所有下载线路均失败：" + lastErr;
+            return false;
+        }
+    }
+
+    sealed class UpdaterForm : Form
+    {
+        private readonly string _appDir;
+        private readonly string _localVersion;
+        private readonly int _gamePid;
+        private readonly bool _crashRecovery;
+        private ReleaseInfo _release;
+        private string _initialError;
+
+        private Label _lblTitle;
+        private Label _lblStatus;
+        private TextBox _txtNotes;
+        private ProgressBar _progress;
+        private Button _btnUpdate;
+        private Button _btnDisableMod;
+        private Button _btnOpenWeb;
+        private Button _btnClose;
+        private bool _busy;
+
+        public UpdaterForm(string appDir, string localVersion, int gamePid, bool crashRecovery, ReleaseInfo preloaded, string preError)
+        {
+            _appDir = appDir;
+            _localVersion = localVersion;
+            _gamePid = gamePid;
+            _crashRecovery = crashRecovery;
+            _release = preloaded;
+            _initialError = preError;
+
+            Text = crashRecovery
+                ? "《恶意不息》修改器 · 崩溃自救与自动更新"
+                : "《恶意不息》修改器 · 自动更新工具";
+            ClientSize = new Size(560, 410);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(14, 18, 24);
+            ForeColor = Color.FromArgb(232, 224, 206);
+            Font = new Font("Microsoft YaHei UI", 9.5f);
+            TopMost = crashRecovery;
+
+            BuildUi();
+
+            Load += (s, e) =>
+            {
+                if (_release != null || !string.IsNullOrEmpty(_initialError))
+                {
+                    ApplyCheckResult(_release, _initialError);
+                }
+                else
+                {
+                    StartAsyncCheck();
+                }
+            };
+        }
+
+        private void BuildUi()
+        {
+            _lblTitle = new Label
+            {
+                Text = _crashRecovery
+                    ? "⚠ 检测到游戏启动异常退出（崩溃保护已接管）"
+                    : "✦ 恶意不息 · 塞利姆典籍工坊 自动更新",
+                ForeColor = _crashRecovery ? Color.FromArgb(255, 166, 98) : Color.FromArgb(240, 212, 146),
+                Font = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold),
+                AutoSize = false,
+                Bounds = new Rectangle(22, 18, 516, 30)
+            };
+
+            _lblStatus = new Label
+            {
+                Text = "当前版本：v" + _localVersion + "  |  正在连接 GitHub 检查最新版本...",
+                ForeColor = Color.FromArgb(200, 210, 222),
+                AutoSize = false,
+                Bounds = new Rectangle(22, 54, 516, 44)
+            };
+
+            _txtNotes = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BackColor = Color.FromArgb(20, 25, 34),
+                ForeColor = Color.FromArgb(214, 218, 226),
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Microsoft YaHei UI", 9f),
+                Bounds = new Rectangle(22, 106, 516, 196),
+                Text = _crashRecovery
+                    ? "系统监测到《恶意不息》在启动 45 秒内异常退出，这通常是因为 Steam 刚推送了游戏更新，导致旧版修改器暂不兼容。\r\n\r\n正在查询 GitHub 是否有新版修复补丁..."
+                    : "正在获取 GitHub 最新版本更新说明...\r\n仓库：https://github.com/" + GitHubApi.Repo
+            };
+
+            _progress = new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Value = 0,
+                Style = ProgressBarStyle.Continuous,
+                Bounds = new Rectangle(22, 314, 516, 16)
+            };
+
+            _btnUpdate = MakeBtn("立即下载并更新", Color.FromArgb(182, 132, 58), Color.White, new Rectangle(22, 346, 152, 40));
+            _btnUpdate.Enabled = false;
+            _btnUpdate.Click += (s, e) => BeginDownloadAndApply();
+
+            _btnDisableMod = MakeBtn("暂时禁用修改器", Color.FromArgb(128, 54, 54), Color.White, new Rectangle(184, 346, 134, 40));
+            _btnDisableMod.Visible = _crashRecovery;
+            _btnDisableMod.Click += (s, e) => DisableModSafely();
+
+            _btnOpenWeb = MakeBtn("打开 GitHub", Color.FromArgb(40, 48, 62), Color.FromArgb(224, 228, 236), new Rectangle(328, 346, 112, 40));
+            _btnOpenWeb.Click += (s, e) =>
+            {
+                try { Process.Start(_release != null && !string.IsNullOrEmpty(_release.HtmlUrl) ? _release.HtmlUrl : GitHubApi.ReleasesPage); } catch { }
+            };
+
+            _btnClose = MakeBtn("关闭", Color.FromArgb(34, 40, 52), Color.FromArgb(196, 204, 216), new Rectangle(450, 346, 88, 40));
+            _btnClose.Click += (s, e) => { if (!_busy) Close(); };
+
+            Controls.AddRange(new Control[] { _lblTitle, _lblStatus, _txtNotes, _progress, _btnUpdate, _btnDisableMod, _btnOpenWeb, _btnClose });
+        }
+
+        private static Button MakeBtn(string text, Color bg, Color fg, Rectangle bounds)
+        {
+            var b = new Button
+            {
+                Text = text,
+                BackColor = bg,
+                ForeColor = fg,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold),
+                Bounds = bounds,
+                Cursor = Cursors.Hand
+            };
+            b.FlatAppearance.BorderSize = 0;
+            return b;
+        }
+
+        private void StartAsyncCheck()
+        {
+            _progress.Style = ProgressBarStyle.Marquee;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string err;
+                var rel = GitHubApi.FetchLatest(out err);
+                try { BeginInvoke((Action)(() => ApplyCheckResult(rel, err))); } catch { }
+            });
+        }
+
+        private void ApplyCheckResult(ReleaseInfo rel, string err)
+        {
+            _progress.Style = ProgressBarStyle.Continuous;
+            _progress.Value = 0;
+            _release = rel;
+
+            if (!string.IsNullOrEmpty(err) || rel == null)
+            {
+                _lblStatus.Text = "当前版本：v" + _localVersion + "  |  " + (err ?? "未能获取最新版本信息");
+                if (_crashRecovery)
+                {
+                    _txtNotes.Text = "游戏启动后异常退出，且当前无法连接到 GitHub 检查更新：\r\n" + (err ?? "") +
+                        "\r\n\r\n建议操作：\r\n1. 点击【暂时禁用修改器】先恢复纯净原版正常进入游戏；\r\n2. 稍后检查网络或打开 GitHub 页面手动下载新版。";
+                }
+                else
+                {
+                    _txtNotes.Text = "无法连接 GitHub API：\r\n" + (err ?? "") + "\r\n\r\n你可以点击「打开 GitHub」手动查看最新 Release。";
+                }
+                return;
+            }
+
+            bool hasUpdate = VersionHelper.IsNewer(rel.Version, _localVersion);
+            if (hasUpdate)
+            {
+                _lblStatus.Text = string.Format("当前版本：v{0}  →  发现新版本：v{1}（可一键自动更新）", _localVersion, rel.Version);
+                _lblStatus.ForeColor = Color.FromArgb(120, 232, 168);
+                string header = _crashRecovery
+                    ? "🎉 好消息！GitHub 已发布新版修改器 v" + rel.Version + "，大概率已修复游戏更新导致的崩溃！\r\n点击下方【立即下载并更新】即可自动完成替换。\r\n\r\n"
+                    : "发现新版本：" + (string.IsNullOrEmpty(rel.Name) ? rel.TagName : rel.Name) + "\r\n";
+                _txtNotes.Text = header + "=== 更新日志 ===\r\n" + (string.IsNullOrEmpty(rel.Body) ? "（详见 GitHub Release 页面）" : rel.Body.Replace("\r\n", "\n").Replace("\n", "\r\n"));
+                _btnUpdate.Enabled = !string.IsNullOrEmpty(rel.DownloadUrl);
+                if (string.IsNullOrEmpty(rel.DownloadUrl))
+                {
+                    _lblStatus.Text += "（未找到 zip 附件，请点打开 GitHub）";
+                }
+            }
+            else
+            {
+                _lblStatus.Text = string.Format("当前版本：v{0}  |  已是 GitHub 最新版本（最新：v{1}）", _localVersion, rel.Version);
+                if (_crashRecovery)
+                {
+                    _txtNotes.Text = "⚠️ 检测到游戏启动异常退出，但 GitHub 目前最新仍是 v" + rel.Version + "（可能游戏刚热更，新版补丁尚未发布）。\r\n\r\n建议先点击下方【暂时禁用修改器】把修改器暂时关闭以正常游玩原版，等新版发布后再双击「检查更新.bat」一键升级！\r\n\r\n你也可以点击【重新覆盖安装】来修复损坏的 Mod 文件。";
+                    _btnUpdate.Text = "重新覆盖安装";
+                    _btnUpdate.Enabled = !string.IsNullOrEmpty(rel.DownloadUrl);
+                }
+                else
+                {
+                    _txtNotes.Text = "你当前的修改器已经是最新版本（v" + _localVersion + "），无需更新！\r\n\r\n=== 当前版本说明 ===\r\n" +
+                        (string.IsNullOrEmpty(rel.Body) ? "（无附加说明）" : rel.Body.Replace("\r\n", "\n").Replace("\n", "\r\n"));
+                    _btnUpdate.Text = "重新下载覆盖";
+                    _btnUpdate.Enabled = !string.IsNullOrEmpty(rel.DownloadUrl);
+                }
+            }
+        }
+
+        private void DisableModSafely()
+        {
+            try
+            {
+                KillProcessByName("WickedTrainerOverlay");
+                string dll = Path.Combine(_appDir, "WickedInsightMod.dll");
+                string dllDis = Path.Combine(_appDir, "WickedInsightMod.dll.disabled");
+                if (File.Exists(dll))
+                {
+                    if (File.Exists(dllDis)) File.Delete(dllDis);
+                    File.Move(dll, dllDis);
+                }
+                bool hasOtherPatch = File.Exists(Path.Combine(_appDir, "WickedDifficultyLock.dll")) ||
+                                     File.Exists(Path.Combine(_appDir, "WickedInfiniteLives.dll"));
+                if (!hasOtherPatch)
+                {
+                    string ver = Path.Combine(_appDir, "version.dll");
+                    string verDis = Path.Combine(_appDir, "version.dll.disabled");
+                    if (File.Exists(ver))
+                    {
+                        if (File.Exists(verDis)) File.Delete(verDis);
+                        File.Move(ver, verDis);
+                    }
+                }
+                MessageBox.Show(this, "已暂时禁用修改器！现在可以正常启动原版《恶意不息》了。\r\n\r\n等新版发布后，双击游戏根目录里的「检查更新.bat」即可自动下载并重新启用！",
+                    "已禁用修改器", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "禁用失败（请先确保游戏进程已完全退出）：\r\n" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static bool IsGameRunning()
+        {
+            try { return Process.GetProcessesByName("NoRestForTheWicked").Length > 0; }
+            catch { return false; }
+        }
+
+        private static void KillProcessByName(string name)
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName(name))
+                {
+                    try { p.Kill(); p.WaitForExit(3000); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        private void BeginDownloadAndApply()
+        {
+            if (_busy || _release == null || string.IsNullOrEmpty(_release.DownloadUrl)) return;
+            _busy = true;
+            _btnUpdate.Enabled = false;
+            _btnDisableMod.Enabled = false;
+            _btnClose.Enabled = false;
+
+            string dlUrl = _release.DownloadUrl;
+            string newVer = _release.Version;
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string tmpRoot = Path.Combine(Path.GetTempPath(), "WickedModUpdate_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                string zipPath = Path.Combine(tmpRoot, "update.zip");
+                string extDir = Path.Combine(tmpRoot, "extracted");
+                try
+                {
+                    Directory.CreateDirectory(tmpRoot);
+                    string dlErr;
+                    bool ok = GitHubApi.DownloadWithFallback(dlUrl, zipPath, (pct, msg) =>
+                    {
+                        try
+                        {
+                            BeginInvoke((Action)(() =>
+                            {
+                                _progress.Value = Math.Min(100, Math.Max(0, pct));
+                                _lblStatus.Text = msg;
+                            }));
+                        }
+                        catch { }
+                    }, out dlErr);
+
+                    if (!ok)
+                    {
+                        FinishWithError(dlErr);
+                        return;
+                    }
+
+                    // Extract into staging folder
+                    Directory.CreateDirectory(extDir);
+                    ZipFile.ExtractToDirectory(zipPath, extDir);
+
+                    // Find actual root containing WickedInsightMod.dll or version.dll
+                    string payloadRoot = FindPayloadRoot(extDir);
+
+                    // Ensure game is closed before replacing locked DLLs
+                    if (IsGameRunning())
+                    {
+                        DialogResult dr = DialogResult.Cancel;
+                        Invoke((Action)(() =>
+                        {
+                            dr = MessageBox.Show(this,
+                                "新版更新包已下载完成！\r\n\r\n检测到《恶意不息》仍在运行（DLL 文件被占用无法直接覆盖）。\r\n• 点击【是】：立即结束游戏进程并完成更新\r\n• 点击【否】：等待你自己退出游戏后再自动继续\r\n• 点击【取消】：取消本次更新",
+                                "需要关闭游戏以完成更新", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                        }));
+
+                        if (dr == DialogResult.Cancel)
+                        {
+                            FinishWithError("用户取消了更新（游戏未退出）。");
+                            return;
+                        }
+                        if (dr == DialogResult.Yes)
+                        {
+                            KillProcessByName("WickedTrainerOverlay");
+                            KillProcessByName("NoRestForTheWicked");
+                            Thread.Sleep(1500);
+                        }
+                        else
+                        {
+                            Invoke((Action)(() => _lblStatus.Text = "正在等待《恶意不息》退出，退出后将自动完成替换..."));
+                            for (int w = 0; w < 180 && IsGameRunning(); w++)
+                            {
+                                Thread.Sleep(1000);
+                            }
+                            if (IsGameRunning())
+                            {
+                                FinishWithError("等待游戏退出超时，请先关闭游戏再重试更新。");
+                                return;
+                            }
+                        }
+                    }
+
+                    KillProcessByName("WickedTrainerOverlay");
+                    Thread.Sleep(400);
+
+                    // Clean disabled markers if updating from disabled state
+                    TryDelete(Path.Combine(_appDir, "WickedInsightMod.dll.disabled"));
+                    TryDelete(Path.Combine(_appDir, "version.dll.disabled"));
+
+                    string selfExeName = Path.GetFileName(Application.ExecutablePath);
+                    string deferredSelfNew = null;
+
+                    foreach (string srcFile in Directory.GetFiles(payloadRoot, "*", SearchOption.TopDirectoryOnly))
+                    {
+                        string fname = Path.GetFileName(srcFile);
+                        // NEVER overwrite user saved builds!
+                        if (fname.Equals("WickedBuilds.json", StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string dstFile = Path.Combine(_appDir, fname);
+                        if (fname.Equals(selfExeName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            deferredSelfNew = dstFile + ".new";
+                            File.Copy(srcFile, deferredSelfNew, true);
+                        }
+                        else
+                        {
+                            File.Copy(srcFile, dstFile, true);
+                        }
+                    }
+
+                    // Write updated version.txt
+                    if (!string.IsNullOrEmpty(newVer))
+                    {
+                        File.WriteAllText(Path.Combine(_appDir, "version.txt"), newVer + "\r\n", Encoding.UTF8);
+                    }
+
+                    // If WickedUpdater.exe itself had an update, spawn a tiny deferred swap script on exit
+                    if (!string.IsNullOrEmpty(deferredSelfNew) && File.Exists(deferredSelfNew))
+                    {
+                        string swapBat = Path.Combine(Path.GetTempPath(), "wicked_swap_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".cmd");
+                        string selfPath = Path.Combine(_appDir, selfExeName);
+                        string batText =
+                            "@echo off\r\n" +
+                            "ping 127.0.0.1 -n 2 >nul\r\n" +
+                            "move /y \"" + deferredSelfNew + "\" \"" + selfPath + "\" >nul 2>&1\r\n" +
+                            "del \"%~f0\" >nul 2>&1\r\n";
+                        File.WriteAllText(swapBat, batText, Encoding.Default);
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "cmd.exe",
+                            Arguments = "/c \"" + swapBat + "\"",
+                            WindowStyle = ProcessWindowStyle.Hidden,
+                            CreateNoWindow = true,
+                            UseShellExecute = false
+                        });
+                    }
+
+                    Invoke((Action)(() =>
+                    {
+                        _progress.Value = 100;
+                        _lblStatus.Text = "✅ 已成功更新至 v" + newVer + "！";
+                        MessageBox.Show(this,
+                            "🎉 更新完成！已升级至最新版本 v" + newVer + "（你的个人 BD 存档 WickedBuilds.json 已完整保留）。\r\n\r\n现在可以重新启动《恶意不息》体验新版修改器啦！",
+                            "更新成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        _busy = false;
+                        Close();
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    FinishWithError("安装更新时出错：" + ex.Message);
+                }
+                finally
+                {
+                    try { if (Directory.Exists(tmpRoot)) Directory.Delete(tmpRoot, true); } catch { }
+                }
+            });
+        }
+
+        private static string FindPayloadRoot(string extDir)
+        {
+            if (File.Exists(Path.Combine(extDir, "WickedInsightMod.dll")) || File.Exists(Path.Combine(extDir, "version.dll")))
+                return extDir;
+            foreach (string sub in Directory.GetDirectories(extDir, "*", SearchOption.AllDirectories))
+            {
+                if (File.Exists(Path.Combine(sub, "WickedInsightMod.dll")) || File.Exists(Path.Combine(sub, "version.dll")))
+                    return sub;
+            }
+            return extDir;
+        }
+
+        private static void TryDelete(string p)
+        {
+            try { if (File.Exists(p)) File.Delete(p); } catch { }
+        }
+
+        private void FinishWithError(string msg)
+        {
+            try
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    _busy = false;
+                    _btnUpdate.Enabled = true;
+                    _btnDisableMod.Enabled = true;
+                    _btnClose.Enabled = true;
+                    _lblStatus.Text = "❌ " + msg;
+                    MessageBox.Show(this, msg, "更新未完成", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }));
+            }
+            catch { }
+        }
+    }
+
+    static class Program
+    {
+        private static string ReadLocalVersion(string dir)
+        {
+            try
+            {
+                string p = Path.Combine(dir, "version.txt");
+                if (File.Exists(p))
+                {
+                    string v = VersionHelper.Normalize(File.ReadAllText(p, Encoding.UTF8));
+                    if (!string.IsNullOrEmpty(v) && v != "0.0.0") return v;
+                }
+            }
+            catch { }
+            return "1.0.0";
+        }
+
+        private static void WriteUpdateStatusJson(string dir, string localVer, ReleaseInfo rel, string err)
+        {
+            try
+            {
+                bool hasUpd = (rel != null) && VersionHelper.IsNewer(rel.Version, localVer);
+                string json = string.Format(
+                    "{{\"checkedAt\":\"{0}\",\"localVersion\":\"{1}\",\"latestVersion\":\"{2}\",\"hasUpdate\":{3},\"htmlUrl\":\"{4}\",\"error\":\"{5}\"}}",
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    localVer,
+                    rel != null ? rel.Version : "",
+                    hasUpd ? "true" : "false",
+                    rel != null ? rel.HtmlUrl.Replace("\"", "") : GitHubApi.ReleasesPage,
+                    (err ?? "").Replace("\\", "\\\\").Replace("\"", "'").Replace("\r", "").Replace("\n", " "));
+                File.WriteAllText(Path.Combine(dir, "WickedUpdateStatus.json"), json, Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            bool watchdog = false;
+            int gamePid = 0;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--watchdog") watchdog = true;
+                else if (args[i] == "--pid" && i + 1 < args.Length) int.TryParse(args[++i], out gamePid);
+            }
+
+            string appDir = Path.GetDirectoryName(Application.ExecutablePath) ?? Environment.CurrentDirectory;
+            string localVer = ReadLocalVersion(appDir);
+
+            if (watchdog && gamePid > 0)
+            {
+                bool createdNew;
+                using (var mtx = new Mutex(true, "Local\\WickedInsightUpdaterWatchdog_" + gamePid, out createdNew))
+                {
+                    if (!createdNew) return;
+
+                    // Start background GitHub check right away
+                    ReleaseInfo rel = null;
+                    string err = null;
+                    var checkDone = new ManualResetEvent(false);
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        rel = GitHubApi.FetchLatest(out err);
+                        WriteUpdateStatusJson(appDir, localVer, rel, err);
+                        checkDone.Set();
+                    });
+
+                    // Monitor the game for the critical 45-second startup window
+                    Stopwatch sw = Stopwatch.StartNew();
+                    bool crashedEarly = false;
+                    int exitCode = 0;
+
+                    while (sw.ElapsedMilliseconds < 45000)
+                    {
+                        try
+                        {
+                            var proc = Process.GetProcessById(gamePid);
+                            if (proc == null || proc.HasExited)
+                            {
+                                try { exitCode = proc != null ? proc.ExitCode : -1; } catch { exitCode = -1; }
+                                // Exiting within 45s of launch (especially non-zero exit code) = startup crash!
+                                if (sw.ElapsedMilliseconds < 45000)
+                                {
+                                    crashedEarly = true;
+                                }
+                                break;
+                            }
+                        }
+                        catch
+                        {
+                            crashedEarly = true;
+                            break;
+                        }
+                        Thread.Sleep(1000);
+                    }
+
+                    // Wait briefly for GitHub check to complete
+                    checkDone.WaitOne(7000);
+
+                    if (crashedEarly)
+                    {
+                        // Keep updater process alive and open Crash Recovery + Auto-Update window!
+                        Application.Run(new UpdaterForm(appDir, localVer, gamePid, true, rel, err));
+                        return;
+                    }
+
+                    // Game launched cleanly! If a newer version exists on GitHub, prompt user once.
+                    if (rel != null && VersionHelper.IsNewer(rel.Version, localVer))
+                    {
+                        Application.Run(new UpdaterForm(appDir, localVer, gamePid, false, rel, err));
+                    }
+                    return;
+                }
+            }
+
+            // Manual / --apply launch
+            Application.Run(new UpdaterForm(appDir, localVer, gamePid, false, null, null));
+        }
+    }
+}

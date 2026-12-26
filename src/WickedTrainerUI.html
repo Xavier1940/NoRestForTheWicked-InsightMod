@@ -1,0 +1,3389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>恶意不息 · 塞利姆典籍工坊</title>
+<style>
+  :root {
+    --slate-0: #070b0e;
+    --slate-1: #0c1218;
+    --slate-2: #121b22;
+    --slate-3: #19252f;
+    --slate-mist: rgba(34, 62, 74, 0.32);
+
+    --brass-line: rgba(188, 155, 98, 0.28);
+    --brass-mid: rgba(196, 162, 102, 0.56);
+    --brass-hi: #d8ba7c;
+    --brass-dim: #9c8252;
+    --brass-glow: rgba(206, 168, 96, 0.14);
+
+    --ivory: #f2ead9;
+    --ivory-dim: #b7b0a1;
+    --stone: #7d8b93;
+    --stone-dark: #546068;
+
+    --whisper: #4eaef2;
+    --whisper-glow: rgba(78, 174, 242, 0.26);
+
+    --r-white: #e5decb;
+    --r-blue: #6bb6ff;
+    --r-purple: #c584ff;
+    --r-gold: #f0be5b;
+
+    --plague: #bc75ff;
+    --stamina: #6fd88e;
+    --heat: #f28a4b;
+    --cold: #74d0f7;
+    --electric: #f2da6b;
+    --crimson: #de6b73;
+
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Georgia", "Cambria", "SimSun", serif;
+    --font-ui: "Noto Serif SC", "Microsoft YaHei UI", "Segoe UI", serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--slate-0); color: var(--ivory);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Painterly canvas frame */
+  .app {
+    position: relative;
+    display: flex; flex-direction: column; width: 100%; height: 100%;
+    background:
+      radial-gradient(ellipse 60% 45% at 15% 0%, rgba(44, 86, 104, 0.28), transparent 65%),
+      radial-gradient(ellipse 50% 40% at 88% 8%, rgba(158, 118, 52, 0.14), transparent 62%),
+      radial-gradient(ellipse 70% 55% at 50% 100%, rgba(22, 40, 52, 0.35), transparent 70%),
+      linear-gradient(180deg, #0b1116 0%, #070b0e 100%);
+    border: 1px solid var(--brass-mid);
+    box-shadow:
+      inset 0 0 0 3px rgba(6, 9, 12, 0.92),
+      inset 0 0 0 4px rgba(188, 155, 98, 0.22),
+      inset 0 0 60px rgba(0, 0, 0, 0.65);
+  }
+  /* Subtle oil-paint / stone grain texture overlay */
+  .app::before {
+    content: "";
+    position: absolute; inset: 0; pointer-events: none; z-index: 50;
+    opacity: 0.048;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+  /* Four medieval brass corner filigree ornaments */
+  .corner { position: absolute; width: 22px; height: 22px; pointer-events: none; z-index: 60; opacity: 0.85; }
+  .corner.tl { top: 4px; left: 4px; }
+  .corner.tr { top: 4px; right: 4px; transform: scaleX(-1); }
+  .corner.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+  .corner.br { bottom: 4px; right: 4px; transform: scale(-1); }
+
+  /* Header */
+  .header {
+    height: 56px; padding: 0 18px; display: flex; align-items: center; gap: 14px;
+    background:
+      linear-gradient(180deg, rgba(22, 33, 42, 0.92) 0%, rgba(11, 16, 21, 0.96) 100%);
+    border-bottom: 1px solid var(--brass-line);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    flex-shrink: 0; position: relative; z-index: 10;
+  }
+  .header::after {
+    content: ""; position: absolute; left: 24px; right: 24px; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(216, 186, 124, 0.55), transparent);
+  }
+  .drag-area { display: flex; align-items: center; gap: 11px; cursor: move; flex: 1; min-width: 0; }
+  .crest-emblem {
+    width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(216, 186, 124, 0.2), rgba(14, 21, 27, 0.9));
+    border: 1px solid var(--brass-mid); transform: rotate(45deg); flex-shrink: 0;
+    box-shadow: 0 0 14px rgba(206, 168, 96, 0.22);
+  }
+  .crest-emblem svg { transform: rotate(-45deg); width: 20px; height: 20px; }
+  .brand-wrap { display: flex; flex-direction: column; min-width: 0; }
+  .brand-title {
+    font-family: var(--font-serif); font-size: 16.5px; font-weight: 700;
+    color: var(--ivory); letter-spacing: 2px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 18px rgba(216, 186, 124, 0.2);
+  }
+  .brand-sub { font-size: 10.5px; color: var(--stone); letter-spacing: 0.8px; margin-top: 1px; }
+
+  .insight-bar {
+    display: flex; align-items: center; gap: 5px; padding: 3px 7px;
+    background: rgba(7, 11, 14, 0.76); border: 1px solid var(--brass-line);
+    box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.65);
+  }
+  .insight-label {
+    font-family: var(--font-serif); font-size: 11px; color: var(--brass-hi);
+    letter-spacing: 0.4px; white-space: nowrap;
+  }
+  .ci-quick-input {
+    width: 68px; height: 22px; padding: 0 6px; text-align: center;
+    background: rgba(4, 8, 11, 0.9); border: 1px solid rgba(196,164,104,0.34);
+    color: var(--ivory); font-family: var(--font-serif); font-size: 12px; font-weight: 700;
+    font-variant-numeric: tabular-nums; outline: none;
+  }
+  .ci-quick-input:focus { border-color: var(--brass-hi); box-shadow: 0 0 8px rgba(216,186,124,0.22); }
+  .ci-quick-btn {
+    border: 1px solid var(--brass-line);
+    background: linear-gradient(180deg, rgba(168,128,62,0.36), rgba(96,68,26,0.48));
+    color: var(--ivory); height: 22px; padding: 0 9px; cursor: pointer;
+    font-family: var(--font-serif); font-size: 11px; font-weight: 600; transition: .15s;
+    white-space: nowrap;
+  }
+  .ci-quick-btn:hover {
+    border-color: var(--brass-hi); color: #fff;
+    background: linear-gradient(180deg, rgba(204,162,88,0.52), rgba(128,92,38,0.62));
+  }
+  .ci-quick-btn.ghost {
+    background: rgba(24, 34, 42, 0.72); color: var(--ivory-dim);
+  }
+  .ci-quick-btn.ghost:hover { border-color: var(--whisper); color: #eef8ff; }
+
+  /* Dedicated Class Insight Grant Workshop */
+  .ci-workspace { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 16px; }
+  .ci-control-card {
+    background: linear-gradient(180deg, rgba(20, 30, 38, 0.92), rgba(11, 17, 22, 0.96));
+    border: 1px solid var(--brass-line); padding: 14px 16px;
+    box-shadow: inset 0 1px 0 rgba(255,235,190,0.06), 0 6px 20px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .ci-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ci-title { font-family: var(--font-serif); font-size: 16px; font-weight: 700; color: var(--ivory); letter-spacing: 1px; }
+  .ci-target-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+    background: rgba(74, 152, 201, 0.16); border: 1px solid rgba(114, 188, 232, 0.45);
+    color: #e4f4ff; font-family: var(--font-serif); font-size: 12px; font-weight: 600;
+  }
+  .ci-form-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ci-big-input {
+    width: 140px; height: 34px; padding: 0 10px;
+    background: rgba(5, 9, 12, 0.92); border: 1px solid var(--brass-line);
+    color: var(--ivory); font-family: var(--font-serif); font-size: 16px; font-weight: 700;
+    font-variant-numeric: tabular-nums; outline: none;
+  }
+  .ci-big-input:focus { border-color: var(--brass-hi); box-shadow: 0 0 12px rgba(216,186,124,0.22); }
+  .ci-preset-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .ci-cur-tag {
+    font-size: 9.5px; padding: 1px 5px; margin-left: 4px;
+    background: rgba(84,168,220,0.25); border: 1px solid rgba(114,196,242,0.55);
+    color: #dff3ff; font-family: var(--font-serif);
+  }
+  .ci-pts-num {
+    font-family: var(--font-serif); font-size: 12px; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: #e2c587;
+  }
+  .cls-btn.is-current .cls-gem { background: var(--whisper); box-shadow: 0 0 8px var(--whisper); }
+  .cls-btn.is-current { border-color: rgba(102, 184, 230, 0.55); background: rgba(42, 92, 126, 0.24); }
+
+  /* PTR Level Cap Preset Chips & Hint */
+  .lvl-chips { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0 6px; }
+  .lvl-chip {
+    border: 1px solid rgba(196,164,104,0.28); background: rgba(14, 21, 27, 0.85);
+    color: var(--ivory-dim); padding: 2px 8px; cursor: pointer;
+    font-family: var(--font-serif); font-size: 11px; transition: .15s;
+  }
+  .lvl-chip:hover { border-color: var(--brass-hi); color: var(--ivory); }
+  .lvl-chip.active {
+    border-color: var(--brass-hi); color: #fff;
+    background: linear-gradient(180deg, rgba(196,154,82,0.34), rgba(110,78,30,0.44));
+  }
+  .lvl-hint { font-size: 11px; line-height: 1.45; margin-top: 4px; padding: 4px 7px; border-left: 2px solid; }
+  .lvl-hint.ok { color: #b9d8c4; border-color: #5ca678; background: rgba(40, 82, 56, 0.22); }
+  .lvl-hint.warn { color: #ebd19a; border-color: var(--brass-hi); background: rgba(124, 92, 36, 0.22); }
+  .lvl-hint.danger { color: #f2a6a6; border-color: #c94a4a; background: rgba(126, 32, 32, 0.26); }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 7px; padding: 5px 11px;
+    background: rgba(7, 11, 14, 0.68); border: 1px solid rgba(140, 165, 178, 0.22);
+    font-size: 11.5px; color: var(--ivory-dim); white-space: nowrap;
+  }
+  .dot {
+    width: 7px; height: 7px; transform: rotate(45deg);
+    background: var(--crimson); box-shadow: 0 0 6px var(--crimson);
+  }
+  .dot.ok { background: var(--whisper); box-shadow: 0 0 9px var(--whisper); }
+  .dot.warn { background: var(--brass-hi); box-shadow: 0 0 8px var(--brass-hi); }
+
+  .iron-btn {
+    border: 1px solid var(--brass-line);
+    background: linear-gradient(180deg, rgba(28, 39, 48, 0.78), rgba(14, 21, 27, 0.92));
+    color: var(--ivory-dim); height: 30px; padding: 0 11px; cursor: pointer;
+    font-family: var(--font-serif); font-size: 12px; letter-spacing: 0.6px; transition: .16s;
+    white-space: nowrap;
+  }
+  .iron-btn:hover {
+    border-color: var(--brass-hi); color: var(--ivory);
+    background: linear-gradient(180deg, rgba(52, 66, 76, 0.85), rgba(22, 31, 39, 0.95));
+    box-shadow: 0 0 12px rgba(216, 186, 124, 0.16);
+  }
+
+  /* Warmup bar */
+  .warm-bar {
+    height: 24px; padding: 0 18px; display: none; align-items: center; gap: 10px;
+    background: rgba(20, 32, 42, 0.9); border-bottom: 1px solid var(--brass-line);
+    font-size: 11px; color: var(--brass-hi); z-index: 9;
+  }
+  .warm-bar.show { display: flex; }
+  .warm-track { flex: 1; height: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .warm-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #8b6b33, #e6ca8e); transition: width .25s; }
+
+  /* 3-Column Layout */
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 184px 1fr 456px; position: relative; z-index: 5; }
+
+  /* Left Sidebar — Etched Ledger Navigation */
+  .sidebar {
+    background: linear-gradient(180deg, rgba(13, 19, 25, 0.94) 0%, rgba(8, 12, 16, 0.98) 100%);
+    border-right: 1px solid var(--brass-line);
+    display: flex; flex-direction: column; padding: 12px 10px; gap: 3px; overflow-y: auto;
+  }
+  .cat-btn {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px 8px 11px; border: 1px solid transparent;
+    background: transparent; color: var(--ivory-dim); cursor: pointer;
+    font-family: var(--font-serif); font-size: 13px; letter-spacing: 0.6px;
+    text-align: left; transition: .15s;
+  }
+  .cat-btn:hover { background: rgba(188, 155, 98, 0.06); color: var(--ivory); }
+  .cat-btn.active {
+    background: linear-gradient(90deg, rgba(206, 168, 96, 0.18), rgba(206, 168, 96, 0.03));
+    border-color: rgba(206, 168, 96, 0.36); color: var(--ivory); font-weight: 700;
+  }
+  .cat-btn.active::before {
+    content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2.5px;
+    background: var(--brass-hi); box-shadow: 0 0 8px var(--brass-hi);
+  }
+  .cat-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cat-ico { width: 15px; height: 15px; opacity: 0.72; flex-shrink: 0; stroke: currentColor; fill: none; }
+  .cat-btn.active .cat-ico { opacity: 1; color: var(--brass-hi); }
+  .cat-cnt {
+    font-size: 11px; font-variant-numeric: tabular-nums;
+    color: var(--stone); padding: 0 4px;
+  }
+  .cat-btn.active .cat-cnt { color: var(--brass-hi); }
+
+  .orn-sep {
+    display: flex; align-items: center; gap: 6px; margin: 9px 4px; opacity: 0.65;
+  }
+  .orn-sep::before, .orn-sep::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--brass-mid), transparent);
+  }
+  .orn-sep span { width: 5px; height: 5px; transform: rotate(45deg); background: var(--brass-hi); display: block; }
+
+  .side-check {
+    display: flex; align-items: center; gap: 7px; padding: 5px 8px;
+    font-size: 12px; color: var(--stone); cursor: pointer; transition: .13s;
+  }
+  .side-check:hover { color: var(--ivory); }
+  .side-check input { accent-color: var(--brass-hi); }
+
+  /* Center Browser */
+  .browser {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background: transparent; border-right: 1px solid var(--brass-line);
+  }
+  .search-bar {
+    padding: 10px 14px; display: flex; gap: 10px; align-items: center;
+    border-bottom: 1px solid var(--brass-line);
+    background: linear-gradient(180deg, rgba(16, 24, 31, 0.85), rgba(10, 15, 20, 0.88));
+  }
+  .search-input {
+    flex: 1; height: 34px; padding: 0 12px;
+    border: 1px solid var(--brass-line);
+    background: rgba(6, 10, 13, 0.82); color: var(--ivory);
+    font-family: var(--font-ui); font-size: 13px; outline: none; user-select: text;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  }
+  .search-input::placeholder { color: var(--stone-dark); }
+  .search-input:focus { border-color: var(--brass-hi); box-shadow: inset 0 2px 8px rgba(0,0,0,0.6), 0 0 0 1px rgba(216,186,124,0.28); }
+  .search-meta {
+    font-family: var(--font-serif); font-size: 12px; color: var(--brass-dim);
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+
+  /* Sub-panel: Faction Banners & Armor Filters */
+  .sub-panel {
+    border-bottom: 1px solid var(--brass-line);
+    background:
+      radial-gradient(ellipse 80% 120% at 50% 0%, rgba(28, 48, 60, 0.25), transparent 72%),
+      linear-gradient(180deg, rgba(13, 20, 26, 0.96), rgba(8, 12, 16, 0.96));
+    padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 9px; flex-shrink: 0;
+  }
+  .sub-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pill {
+    border: 1px solid rgba(164, 148, 118, 0.24); background: rgba(12, 18, 24, 0.72);
+    color: var(--ivory-dim); padding: 4px 10px; cursor: pointer;
+    font-family: var(--font-serif); font-size: 11.5px; letter-spacing: 0.4px; transition: .14s;
+  }
+  .pill:hover { border-color: var(--brass-hi); color: var(--ivory); }
+  .pill.active {
+    background: linear-gradient(180deg, rgba(216,186,124,0.26), rgba(138,100,42,0.34));
+    border-color: var(--brass-hi); color: var(--ivory); font-weight: 700;
+    box-shadow: 0 0 10px rgba(216,186,124,0.18);
+  }
+
+  /* 6 Faction Hanging Banners (Faithful to Screenshot 2!) */
+  .faction-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+  .faction-col {
+    position: relative; display: flex; flex-direction: column; align-items: stretch;
+    background: linear-gradient(180deg, var(--f-strip-top) 0%, rgba(9, 13, 17, 0.55) 75%, transparent 100%);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    padding-bottom: 5px; transition: .16s;
+  }
+  .faction-col.f-active {
+    border-color: var(--brass-hi);
+    box-shadow: 0 0 16px rgba(216, 186, 124, 0.16), inset 0 0 18px rgba(216, 186, 124, 0.08);
+  }
+  .fc-3 { --f-strip-top: rgba(98, 22, 26, 0.34); --f-ban-1: #7b1e23; --f-ban-2: #461013; } /* 本源神教团 */
+  .fc-1 { --f-strip-top: rgba(74, 82, 34, 0.34); --f-ban-1: #5a622a; --f-ban-2: #313715; } /* 猎人公会 */
+  .fc-2 { --f-strip-top: rgba(28, 76, 52, 0.34); --f-ban-1: #235e3e; --f-ban-2: #123322; } /* 圣城卫队 */
+  .fc-4 { --f-strip-top: rgba(22, 82, 86, 0.34); --f-ban-1: #1b6369; --f-ban-2: #0f363a; } /* 赶海人 */
+  .fc-6 { --f-strip-top: rgba(88, 20, 28, 0.36); --f-ban-1: #631922; --f-ban-2: #330c11; } /* 断手会 */
+  .fc-5 { --f-strip-top: rgba(26, 48, 72, 0.38); --f-ban-1: #223f5d; --f-ban-2: #112134; } /* 不言者 */
+
+  .faction-banner {
+    cursor: pointer; position: relative; padding: 6px 4px 11px;
+    background: linear-gradient(180deg, var(--f-ban-1) 0%, var(--f-ban-2) 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 86%, 84% 96%, 68% 87%, 50% 100%, 32% 88%, 16% 96%, 0 85%);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 10px rgba(0,0,0,0.5);
+    transition: .15s;
+  }
+  .faction-banner:hover { filter: brightness(1.16); }
+  .faction-crest { width: 28px; height: 28px; color: #efe7d5; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.75)); }
+  .faction-name {
+    font-family: var(--font-serif); font-size: 11.5px; font-weight: 700;
+    color: #f3ead8; letter-spacing: 0.8px; text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+
+  .cls-list { display: flex; flex-direction: column; gap: 3px; padding: 5px 4px 2px; }
+  .cls-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 4px 6px; border: 1px solid rgba(155, 175, 188, 0.14);
+    background: rgba(8, 13, 18, 0.62); color: var(--ivory-dim); cursor: pointer;
+    font-family: var(--font-serif); font-size: 11.5px; transition: .14s;
+  }
+  .cls-btn:hover {
+    border-color: rgba(216, 186, 124, 0.52); color: var(--ivory);
+    background: rgba(22, 34, 44, 0.82);
+  }
+  .cls-btn.active {
+    border-color: var(--whisper);
+    background: radial-gradient(circle at 20% 50%, rgba(54, 152, 224, 0.36), rgba(14, 30, 44, 0.92));
+    color: #eaf6ff; font-weight: 700;
+    box-shadow: 0 0 10px rgba(78, 174, 242, 0.28);
+  }
+  .cls-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .cls-gem {
+    width: 6px; height: 6px; transform: rotate(45deg); flex-shrink: 0;
+    border: 1px solid #8a9ea8; background: rgba(18, 28, 36, 0.9);
+  }
+  .cls-btn.active .cls-gem {
+    border-color: #bce5ff; background: var(--whisper); box-shadow: 0 0 6px var(--whisper);
+  }
+  .cls-cnt { font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--stone); }
+  .cls-btn.active .cls-cnt { color: #9ad8ff; }
+
+  /* Center Item Grid & Armor Sets */
+  .item-list {
+    flex: 1; overflow-y: auto; padding: 12px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-auto-rows: max-content; gap: 9px;
+  }
+  .item-list.sets-mode { display: flex; flex-direction: column; gap: 11px; }
+
+  /* Armor Set Codex Entry */
+  .set-card {
+    background:
+      radial-gradient(ellipse 65% 90% at 0% 0%, rgba(36, 60, 74, 0.22), transparent 60%),
+      linear-gradient(180deg, rgba(17, 25, 32, 0.94), rgba(10, 15, 20, 0.96));
+    border: 1px solid var(--brass-line);
+    box-shadow: inset 0 1px 0 rgba(216, 186, 124, 0.14), 0 4px 16px rgba(0, 0, 0, 0.35);
+    padding: 11px 13px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .set-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    border-bottom: 1px solid rgba(188, 155, 98, 0.18); padding-bottom: 8px;
+  }
+  .set-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .set-title { font-family: var(--font-serif); font-size: 15px; font-weight: 700; color: var(--ivory); letter-spacing: 0.8px; }
+  .set-cls-badge {
+    font-family: var(--font-serif); font-size: 11px; padding: 2px 8px;
+    background: rgba(54, 134, 196, 0.16); color: #a7d5f8;
+    border: 1px solid rgba(78, 174, 242, 0.35);
+  }
+  .set-inh-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .inh-chip {
+    font-size: 11px; padding: 2px 7px; font-weight: 600;
+    background: rgba(20, 32, 38, 0.85); color: var(--stamina);
+    border: 1px solid rgba(111, 216, 142, 0.3);
+  }
+  .inh-chip.c-plague { color: var(--plague); border-color: rgba(188, 117, 255, 0.35); background: rgba(44, 22, 58, 0.45); }
+  .inh-chip.c-heat { color: var(--heat); border-color: rgba(242, 138, 75, 0.35); background: rgba(58, 28, 14, 0.45); }
+  .inh-chip.c-cold { color: var(--cold); border-color: rgba(116, 208, 247, 0.35); background: rgba(16, 40, 56, 0.45); }
+  .inh-chip.c-electric { color: var(--electric); border-color: rgba(242, 218, 107, 0.35); background: rgba(52, 46, 16, 0.45); }
+
+  .set-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 7px; }
+  .piece-btn {
+    background: linear-gradient(180deg, rgba(14, 21, 27, 0.9), rgba(8, 13, 17, 0.95));
+    border: 1px solid rgba(154, 170, 178, 0.14);
+    padding: 8px 10px; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px; transition: .14s; color: var(--ivory);
+  }
+  .piece-btn:hover { border-color: var(--brass-mid); background: rgba(24, 35, 44, 0.92); }
+  .piece-btn.selected {
+    border-color: var(--brass-hi);
+    background: linear-gradient(180deg, rgba(206, 168, 96, 0.16), rgba(14, 22, 28, 0.96));
+    box-shadow: inset 0 0 14px rgba(206, 168, 96, 0.12);
+  }
+  .piece-slot { font-size: 10.5px; color: var(--brass-dim); letter-spacing: 0.5px; }
+  .piece-name { font-family: var(--font-serif); font-size: 13px; font-weight: 700; line-height: 1.25; }
+  .piece-inh { font-size: 10.5px; color: var(--ivory-dim); opacity: 0.85; }
+
+  /* Individual Item Card */
+  .item-card {
+    background: linear-gradient(180deg, rgba(16, 24, 31, 0.92), rgba(10, 15, 20, 0.96));
+    border: 1px solid rgba(160, 172, 178, 0.14);
+    padding: 10px 11px; cursor: pointer; transition: .15s;
+    display: flex; flex-direction: column; gap: 5px; position: relative;
+  }
+  .item-card:hover {
+    border-color: var(--brass-mid);
+    background: linear-gradient(180deg, rgba(24, 36, 46, 0.94), rgba(13, 20, 26, 0.98));
+    transform: translateY(-1px);
+  }
+  .item-card.selected {
+    border-color: var(--brass-hi);
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, rgba(216, 186, 124, 0.18), transparent 70%),
+      linear-gradient(180deg, rgba(24, 34, 42, 0.96), rgba(11, 16, 21, 0.98));
+    box-shadow: 0 0 0 1px rgba(216, 186, 124, 0.28), 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .item-card.uniq { border-left: 2.5px solid var(--r-gold); }
+  .ic-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .ic-name { font-family: var(--font-serif); font-size: 13.5px; font-weight: 700; color: var(--ivory); line-height: 1.3; word-break: break-word; }
+  .item-card.uniq .ic-name { color: var(--r-gold); }
+  .ic-tag {
+    font-size: 10px; padding: 2px 6px; white-space: nowrap; flex-shrink: 0;
+    background: rgba(140, 165, 178, 0.1); color: var(--ivory-dim);
+    border: 1px solid rgba(140, 165, 178, 0.18);
+  }
+  .ic-tag.uniq { background: rgba(240, 190, 91, 0.14); color: var(--r-gold); border-color: rgba(240, 190, 91, 0.35); }
+  .ic-sub { font-size: 11px; color: var(--stone); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ic-desc {
+    font-size: 11.5px; color: var(--ivory-dim); line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .load-more-wrap { grid-column: 1 / -1; text-align: center; padding: 10px; }
+
+  /* Right Inspector — Authentic No Rest for the Wicked Tooltip Card */
+  .inspector {
+    background:
+      radial-gradient(ellipse 90% 40% at 50% 0%, rgba(44, 78, 94, 0.24), transparent 68%),
+      linear-gradient(180deg, #0d141b 0%, #080c10 100%);
+    display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+    padding: 14px 16px; gap: 12px;
+  }
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--stone); text-align: center; gap: 12px; padding: 28px;
+  }
+
+  .tooltip-card {
+    position: relative;
+    background:
+      radial-gradient(ellipse 85% 50% at 15% 0%, rgba(48, 86, 102, 0.26), transparent 65%),
+      linear-gradient(180deg, rgba(16, 25, 32, 0.96) 0%, rgba(10, 15, 20, 0.98) 100%);
+    border: 1px solid var(--brass-mid);
+    box-shadow: inset 0 0 0 2px rgba(7, 11, 14, 0.85), inset 0 0 0 3px rgba(188, 155, 98, 0.16), 0 8px 26px rgba(0, 0, 0, 0.5);
+    padding: 14px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .tooltip-card.rar-0 { border-top: 2px solid var(--r-white); }
+  .tooltip-card.rar-1 { border-top: 2px solid var(--r-blue); background-image: radial-gradient(ellipse 90% 45% at 15% 0%, rgba(56, 132, 206, 0.26), transparent 65%), linear-gradient(180deg, rgba(16, 25, 32, 0.96), rgba(10, 15, 20, 0.98)); }
+  .tooltip-card.rar-2 { border-top: 2px solid var(--r-purple); background-image: radial-gradient(ellipse 90% 45% at 15% 0%, rgba(138, 66, 198, 0.25), transparent 65%), linear-gradient(180deg, rgba(16, 25, 32, 0.96), rgba(10, 15, 20, 0.98)); }
+  .tooltip-card.rar-3 { border-top: 2px solid var(--r-gold); background-image: radial-gradient(ellipse 90% 45% at 15% 0%, rgba(206, 154, 52, 0.24), transparent 65%), linear-gradient(180deg, rgba(16, 25, 32, 0.96), rgba(10, 15, 20, 0.98)); }
+
+  .panel-card {
+    background: linear-gradient(180deg, rgba(15, 23, 30, 0.92), rgba(9, 14, 19, 0.96));
+    border: 1px solid var(--brass-line);
+    box-shadow: inset 0 1px 0 rgba(216, 186, 124, 0.1);
+    padding: 12px 13px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .panel-title {
+    font-family: var(--font-serif); font-size: 12.5px; font-weight: 700;
+    color: var(--brass-hi); letter-spacing: 0.8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+
+  .det-name {
+    font-family: var(--font-serif); font-size: 22px; font-weight: 700;
+    color: var(--ivory); line-height: 1.2; letter-spacing: 1px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+  }
+  .det-name.r1 { color: var(--r-blue); }
+  .det-name.r2 { color: var(--r-purple); }
+  .det-name.r3 { color: var(--r-gold); }
+  .det-subtitle { font-family: var(--font-serif); font-size: 12.5px; color: var(--stone); letter-spacing: 0.5px; }
+  .det-id { font-size: 10.5px; color: var(--stone-dark); font-family: Consolas, monospace; user-select: text; }
+
+  .det-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px;
+    background: rgba(140, 165, 178, 0.08); color: var(--ivory-dim);
+    border: 1px solid rgba(140, 165, 178, 0.2);
+  }
+  .badge.gold { background: rgba(240, 190, 91, 0.14); color: var(--r-gold); border-color: rgba(240, 190, 91, 0.36); }
+  .badge.cls { background: rgba(54, 134, 196, 0.16); color: #a7d5f8; border-color: rgba(78, 174, 242, 0.35); }
+
+  /* Screenshot 1 Faithful 2-Column Big-Number Stat Layout */
+  .wicked-stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 4px 2px;
+  }
+  .wstat { display: flex; align-items: center; gap: 10px; }
+  .wstat-ico {
+    width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(216, 186, 124, 0.12), rgba(7, 11, 14, 0.6));
+    border: 1px solid rgba(188, 155, 98, 0.22); color: var(--ivory);
+  }
+  .wstat-ico.c-plague { color: var(--plague); border-color: rgba(188,117,255,0.4); background: radial-gradient(circle, rgba(160,72,240,0.28), rgba(14,10,22,0.8)); }
+  .wstat-ico.c-stamina { color: var(--stamina); border-color: rgba(111,216,142,0.4); background: radial-gradient(circle, rgba(72,190,108,0.24), rgba(10,20,16,0.8)); }
+  .wstat-ico.c-heat { color: var(--heat); border-color: rgba(242,138,75,0.4); background: radial-gradient(circle, rgba(226,102,42,0.26), rgba(24,12,8,0.8)); }
+  .wstat-ico.c-cold { color: var(--cold); border-color: rgba(116,208,247,0.4); background: radial-gradient(circle, rgba(64,178,236,0.24), rgba(10,20,28,0.8)); }
+  .wstat-ico.c-electric { color: var(--electric); border-color: rgba(242,218,107,0.4); background: radial-gradient(circle, rgba(220,190,62,0.24), rgba(24,22,10,0.8)); }
+  .wstat-ico svg { width: 18px; height: 18px; }
+  .wstat-body { display: flex; flex-direction: column; min-width: 0; }
+  .wstat-k { font-family: var(--font-serif); font-size: 11.5px; color: var(--ivory-dim); line-height: 1.2; }
+  .wstat-v {
+    font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--ivory);
+    line-height: 1.15; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  }
+  .wstat-v.inh { color: #f6f0e2; }
+
+  .wicked-hr {
+    height: 1px; margin: 2px 0; position: relative;
+    background: linear-gradient(90deg, transparent, rgba(206, 178, 126, 0.55), transparent);
+  }
+  .wicked-hr::after {
+    content: ""; position: absolute; left: 50%; top: -2.5px; width: 6px; height: 6px;
+    transform: translateX(-50%) rotate(45deg);
+    background: var(--brass-hi); border: 1px solid #0b1116;
+  }
+
+  .inh-note { font-size: 11px; color: var(--stone); line-height: 1.45; }
+  .det-desc { font-size: 12.5px; color: #ddd6c7; line-height: 1.55; white-space: pre-wrap; user-select: text; }
+  .det-flavour {
+    font-family: var(--font-serif); font-size: 12px; color: var(--stone); font-style: italic;
+    line-height: 1.5; border-left: 2px solid var(--brass-dim); padding-left: 9px;
+  }
+
+  /* Forged Metal Controls */
+  .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .qty-input {
+    width: 72px; height: 32px; text-align: center;
+    border: 1px solid var(--brass-line); background: rgba(6, 10, 13, 0.85); color: var(--ivory);
+    font-family: var(--font-serif); font-size: 13.5px; font-weight: 700; outline: none; user-select: text;
+  }
+  .chip-btn {
+    border: 1px solid var(--brass-line); background: rgba(14, 21, 27, 0.8); color: var(--ivory-dim);
+    padding: 4px 9px; cursor: pointer; font-family: var(--font-serif); font-size: 11.5px; transition: .13s;
+  }
+  .chip-btn:hover { border-color: var(--brass-hi); color: var(--ivory); }
+  .chip-btn.active {
+    background: linear-gradient(180deg, rgba(216,186,124,0.26), rgba(138,100,42,0.34));
+    color: var(--ivory); border-color: var(--brass-hi); font-weight: 700;
+  }
+
+  .btn-primary {
+    flex: 1; height: 38px; cursor: pointer;
+    border: 1px solid #e4c686;
+    background: linear-gradient(180deg, #b88c42 0%, #835d22 52%, #684718 100%);
+    color: #fbf5e6; font-family: var(--font-serif); font-size: 13.5px; font-weight: 700; letter-spacing: 1px;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.45), 0 4px 16px rgba(0, 0, 0, 0.55);
+    transition: .16s;
+  }
+  .btn-primary:hover { filter: brightness(1.13); box-shadow: inset 0 1px 0 rgba(255,245,215,0.55), 0 0 18px rgba(216,186,124,0.32); }
+  .btn-primary:active { transform: translateY(1px); }
+
+  .btn-secondary {
+    height: 38px; padding: 0 14px; cursor: pointer;
+    border: 1px solid var(--brass-mid);
+    background: linear-gradient(180deg, rgba(28, 41, 51, 0.9), rgba(14, 21, 27, 0.96));
+    color: var(--brass-hi); font-family: var(--font-serif); font-size: 12.5px; font-weight: 700;
+    letter-spacing: 0.6px; transition: .15s;
+  }
+  .btn-secondary:hover { border-color: var(--brass-hi); color: var(--ivory); background: rgba(40, 58, 72, 0.95); }
+
+  .rarity-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .rar-btn {
+    padding: 7px 6px; border: 1px solid rgba(140, 165, 178, 0.18);
+    background: rgba(8, 13, 17, 0.72); color: var(--stone); cursor: pointer;
+    font-family: var(--font-serif); font-size: 12px; font-weight: 600; transition: .14s;
+  }
+  .rar-btn:hover { color: var(--ivory); border-color: var(--brass-line); }
+  .rar-btn.active.r0 { border-color: var(--r-white); color: var(--r-white); background: rgba(229,222,203,0.14); }
+  .rar-btn.active.r1 { border-color: var(--r-blue); color: var(--r-blue); background: rgba(107,182,255,0.16); box-shadow: inset 0 0 12px rgba(107,182,255,0.14); }
+  .rar-btn.active.r2 { border-color: var(--r-purple); color: var(--r-purple); background: rgba(197,132,255,0.16); box-shadow: inset 0 0 12px rgba(197,132,255,0.14); }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--brass-hi); cursor: pointer; }
+  .lvl-val { min-width: 70px; text-align: right; font-family: var(--font-serif); font-weight: 700; color: var(--brass-hi); font-size: 13.5px; }
+
+  .styled-select {
+    width: 100%; height: 32px; padding: 0 8px;
+    border: 1px solid var(--brass-line); background: rgba(6, 10, 13, 0.88); color: var(--ivory);
+    font-family: var(--font-ui); font-size: 12px; outline: none;
+  }
+  .slot-box {
+    background: rgba(7, 11, 14, 0.72); border: 1px solid rgba(188, 155, 98, 0.22);
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .slot-text { font-size: 12px; color: #dbe9f6; line-height: 1.4; }
+  .slot-text.curse { color: #f28b93; }
+  .rm-btn {
+    border: 1px solid rgba(222,107,115,0.35); background: rgba(120,28,34,0.35); color: #f39ba2;
+    padding: 2px 7px; cursor: pointer; font-size: 11px; flex-shrink: 0;
+  }
+  .rm-btn:hover { background: rgba(168,38,46,0.55); }
+
+  .picker-box {
+    max-height: 164px; overflow-y: auto; border: 1px solid var(--brass-line);
+    background: rgba(6, 10, 13, 0.85); display: flex; flex-direction: column;
+  }
+  .pick-row {
+    padding: 6px 9px; border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+  }
+  .pick-row:hover { background: rgba(216, 186, 124, 0.14); }
+  .pick-row.disabled { opacity: 0.34; pointer-events: none; }
+  .pick-tag { font-size: 10px; padding: 1px 6px; flex-shrink: 0; border: 1px solid transparent; }
+  .pt-blue { background: rgba(107,182,255,0.14); color: var(--r-blue); border-color: rgba(107,182,255,0.3); }
+  .pt-purple { background: rgba(197,132,255,0.14); color: var(--r-purple); border-color: rgba(197,132,255,0.3); }
+  .pt-curse { background: rgba(222,107,115,0.16); color: #f5959c; border-color: rgba(222,107,115,0.35); }
+
+  .gem-table { display: flex; flex-direction: column; gap: 5px; }
+  .gem-row {
+    display: flex; gap: 8px; font-size: 12px; padding: 5px 8px;
+    background: rgba(7, 11, 14, 0.65); border-left: 2px solid var(--brass-dim);
+  }
+  .gem-slot-k { font-family: var(--font-serif); color: var(--brass-hi); min-width: 68px; flex-shrink: 0; font-weight: 700; }
+  .gem-slot-v { color: var(--ivory); line-height: 1.4; }
+  .fusion-link-bar {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 9px; margin: -2px 0 3px 8px;
+    border-left: 2px solid var(--whisper);
+    background: linear-gradient(90deg, rgba(84,184,212,0.14), rgba(84,184,212,0.02));
+    color: #9ce4f7; font-size: 11px; border-radius: 0 3px 3px 0;
+  }
+  .global-fallback-banner {
+    grid-column: 1 / -1;
+    padding: 7px 12px;
+    background: linear-gradient(90deg, rgba(216,186,124,0.14), rgba(216,186,124,0.03));
+    border: 1px solid rgba(216,186,124,0.35);
+    color: var(--brass-hi); font-size: 12px;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(18px);
+    background: linear-gradient(180deg, #18232d, #0c1218);
+    border: 1px solid var(--brass-hi); color: var(--ivory);
+    padding: 10px 20px; font-family: var(--font-serif); font-size: 13.5px; font-weight: 700; letter-spacing: 0.6px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.75), 0 0 18px rgba(216,186,124,0.2);
+    opacity: 0; pointer-events: none; transition: .22s; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--crimson); color: #f7a6ac; }
+
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: rgba(0,0,0,0.25); }
+  ::-webkit-scrollbar-thumb { background: rgba(188, 155, 98, 0.28); }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(216, 186, 124, 0.55); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Medieval Corner Filigree -->
+  <svg class="corner tl" viewBox="0 0 24 24" fill="none"><path d="M1 23V1H23M1 9H9V1M5 5L10 10" stroke="#c8ab72" stroke-width="1.2"/></svg>
+  <svg class="corner tr" viewBox="0 0 24 24" fill="none"><path d="M1 23V1H23M1 9H9V1M5 5L10 10" stroke="#c8ab72" stroke-width="1.2"/></svg>
+  <svg class="corner bl" viewBox="0 0 24 24" fill="none"><path d="M1 23V1H23M1 9H9V1M5 5L10 10" stroke="#c8ab72" stroke-width="1.2"/></svg>
+  <svg class="corner br" viewBox="0 0 24 24" fill="none"><path d="M1 23V1H23M1 9H9V1M5 5L10 10" stroke="#c8ab72" stroke-width="1.2"/></svg>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="drag-area" id="dragBar">
+      <div class="crest-emblem">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#f0d9a3" stroke-width="1.5">
+          <path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9L12 2Z"/>
+          <circle cx="12" cy="12" r="2.2" fill="#f0d9a3"/>
+        </svg>
+      </div>
+      <div class="brand-wrap">
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.0.0</span></span>
+        <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
+      </div>
+    </div>
+
+    <div class="insight-bar" title="直接给当前装备职业增加洞察值，或点右侧展开全部24职业面板">
+      <span class="insight-label" id="topCurCls">当前职业：待进图</span>
+      <input class="ci-quick-input" id="topCiAmt" type="number" min="1" max="60000" value="5000" title="输入要获取的洞察值 (1~60000)">
+      <button class="ci-quick-btn" id="btnTopCiGrant">一键获取</button>
+      <button class="ci-quick-btn ghost" id="btnOpenCiTab">24职业</button>
+    </div>
+
+    <div class="status-pill" id="statusPill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">连接游戏中...</span>
+    </div>
+
+    <button class="iron-btn" id="btnCheckUpdate" title="检查 GitHub 最新版本并支持自动下载更新">检查更新</button>
+    <button class="iron-btn" id="btnRefresh" title="重新同步游戏资产库">同步典籍</button>
+    <button class="iron-btn" id="btnHide" title="隐藏面板 (F7 / Esc)">隐藏</button>
+  </div>
+
+  <!-- Auto-Update Banner (hidden unless a newer GitHub release is found) -->
+  <div id="updateBanner" style="display:none;align-items:center;justify-content:space-between;gap:12px;padding:7px 16px;background:linear-gradient(90deg,rgba(182,132,58,0.28),rgba(42,30,14,0.85));border-bottom:1px solid rgba(240,212,146,0.35);font-size:12px;color:#f6e3b4;">
+    <span id="updateBannerText">✨ 发现新版本，点击右侧立即自动更新</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="ci-quick-btn" id="btnApplyUpdate" style="padding:3px 10px;">立即自动更新</button>
+      <button class="iron-btn" id="btnDismissUpdate" style="padding:3px 8px;font-size:11px;">暂不更新</button>
+    </div>
+  </div>
+
+  <!-- Warmup Progress -->
+  <div class="warm-bar" id="warmBar">
+    <span id="warmText">正在读取圣城典籍与简中词条...</span>
+    <div class="warm-track"><div class="warm-fill" id="warmFill"></div></div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="main">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="browser">
+      <div class="search-bar">
+        <input class="search-input" id="searchInput" type="text" placeholder="中 / 英文检索（如：腥腐之杵、Shackle、Finley、Boss、瘟疫、专注）..." autocomplete="off">
+        <span class="search-meta" id="resultCount">0 项</span>
+      </div>
+      <div id="subPanelHost"></div>
+      <div class="item-list" id="itemList"></div>
+    </div>
+
+    <div class="inspector" id="inspector">
+      <div class="empty-state">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#9c8252" stroke-width="1.2" opacity="0.7">
+          <path d="M14.5 17.5L3 6V3H6L17.5 14.5M13 19L19 13M16 16L20 20M19 21L21 19"/>
+        </svg>
+        <div style="font-family:var(--font-serif);font-size:15px;color:var(--ivory-dim);letter-spacing:1px">择一器物以观其铭文</div>
+        <div style="font-size:12px;line-height:1.7">武器已按圣城六大阵营 × 24 职业归档<br>防具已按同名套装与流派词条汇集<br>支持查看固定固有属性、戒指词条，并在合法范围内自定义等级、特质、附魔与宝石</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+
+// Bespoke inline SVG heraldic crests matching the 6 Faction banners in-game
+const FACTION_SVGS = {
+  // 3: 本源神教团 (Rose & Eyes)
+  3: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="16" cy="16" r="7"/><path d="M16 5C19 9 23 11 27 16C23 21 19 23 16 27C13 23 9 21 5 16C9 11 13 9 16 5Z"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/><circle cx="7" cy="8" r="1.2" fill="currentColor"/><circle cx="25" cy="8" r="1.2" fill="currentColor"/><circle cx="7" cy="24" r="1.2" fill="currentColor"/><circle cx="25" cy="24" r="1.2" fill="currentColor"/></svg>`,
+  // 1: 猎人公会 (Stag Antlers)
+  1: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 27L12 19L14 14H18L20 19L16 27Z" fill="currentColor" fill-opacity="0.22"/><path d="M14 14C10 12 7 8 7 4M11 10L6 10M10 7L12 4"/><path d="M18 14C22 12 25 8 25 4M21 10L26 10M22 7L20 4"/></svg>`,
+  // 2: 圣城卫队 (Lion Emblem)
+  2: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 24C10 18 11 12 16 8C21 9 23 13 21 17C24 18 24 23 20 25H11Z" fill="currentColor" fill-opacity="0.24"/><path d="M13 11L10 8M18 8L20 5M14 15H17"/></svg>`,
+  // 4: 赶海人 (Twin Sea-Crest Trident)
+  4: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 4V28M12 7H20M16 24C11 23 8 19 8 14C8 11 10 9 12 11M16 24C21 23 24 19 24 14C24 11 22 9 20 11"/><path d="M13 28L16 24L19 28"/></svg>`,
+  // 6: 断手会 (Severed Hand & Twin Daggers)
+  6: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 24V13M15 23V9M18 23V10M21 24V13M11 19L9 16M12 24H21V26H12Z" stroke-linecap="round"/><path d="M6 6V13M4.5 9H7.5M26 15V22M24.5 18H27.5"/></svg>`,
+  // 5: 不言者 (Antlered Elder Mask)
+  5: `<svg class="faction-crest" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11 14C11 11 13 10 16 10C19 10 21 11 21 14V21L16 26L11 21V14Z" fill="currentColor" fill-opacity="0.2"/><path d="M11 11L7 5M13 10L12 4M21 11L25 5M19 10L20 4"/><circle cx="14" cy="16" r="1" fill="currentColor"/><circle cx="18" cy="16" r="1" fill="currentColor"/></svg>`
+};
+
+// Minimalist etched sidebar category SVGs
+const CAT_SVGS = {
+  class_insight: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/><circle cx="12" cy="12" r="2.2"/></svg>`,
+  boss_summon: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M6 10C6 6.5 8.7 4 12 4C15.3 4 18 6.5 18 10V14C18 16 16.5 17 15 17.5V20H9V17.5C7.5 17 6 16 6 14V10Z"/><path d="M6 9L3 5M18 9L21 5"/><circle cx="9.6" cy="11.2" r="1.2" fill="currentColor"/><circle cx="14.4" cy="11.2" r="1.2" fill="currentColor"/><path d="M10.5 17V20M13.5 17V20"/></svg>`,
+  build_loadouts: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 2L5 5V11C5 16.2 8 20 12 22C16 20 19 16.2 19 11V5L12 2Z"/><path d="M9 11L11 13L15.5 8.5"/></svg>`,
+  weapon: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M14.5 17.5L3 6V3H6L17.5 14.5M13 19L19 13M16 16L20 20"/></svg>`,
+  armor: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 3L4 6V12C4 16.8 7.4 20.4 12 22C16.6 20.4 20 16.8 20 12V6L12 3Z"/></svg>`,
+  ring: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><circle cx="12" cy="14" r="6"/><path d="M9 8L12 4L15 8"/></svg>`,
+  gem: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M6 4H18L22 10L12 21L2 10L6 4Z"/></svg>`,
+  rune: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 2V22M7 7L12 2L17 7M7 15L12 10L17 15"/></svg>`,
+  consumable: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M9 3H15M10 3V8L5 18A2 2 0 0 0 6.8 21H17.2A2 2 0 0 0 19 18L14 8V3"/></svg>`,
+  resource: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 3L21 8V16L12 21L3 16V8L12 3Z"/></svg>`,
+  recipe: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M6 3H18A2 2 0 0 1 20 5V19A2 2 0 0 1 18 21H6A2 2 0 0 1 4 19V5A2 2 0 0 1 6 3ZM8 8H16M8 12H16M8 16H12"/></svg>`,
+  tool: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M14 4L20 10M4 20L15 9M9 4C12 4 16 6 19 9"/></svg>`,
+  housing: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M3 11L12 3L21 11M5 10V20H19V10"/></svg>`,
+  misc: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><rect x="4" y="6" width="16" height="14"/><path d="M4 11H20M10 11V14H14V11"/></svg>`,
+  all: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M4 5H10A3 3 0 0 1 12 7A3 3 0 0 1 14 5H20V19H14A3 3 0 0 0 12 21A3 3 0 0 0 10 19H4V5Z"/></svg>`
+};
+
+function getStatSvg(key) {
+  if (/Armor|Armour/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 4L9 3L12 5L15 3L18 4L20 8L17 10V20H7V10L4 8L6 4Z"/></svg>`;
+  if (/Poise/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="5" r="2.2"/><path d="M7 10H17L15 21H13L12 15L11 21H9L7 10Z"/></svg>`;
+  if (/Damage|Backstab|Rune/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 5L9 15M15 5H19V9M5 19L9 15M7 13L11 17"/></svg>`;
+  if (/Weight/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 7A3 3 0 1 1 15 7M5 9H19L20 20H4L5 9Z"/></svg>`;
+  if (/Durability/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3L4 7V13C4 17 7.5 20 12 21C16.5 20 20 17 20 13V7L12 3Z"/></svg>`;
+  if (/Focus/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3L16 12L12 21L8 12L12 3Z"/></svg>`;
+  if (/Stamina|体力/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 3L5 14H12L11 21L19 10H12L13 3Z"/></svg>`;
+  if (/Plague|瘟疫/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="11" r="6"/><circle cx="9.8" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.2" cy="10.5" r="1.2" fill="currentColor"/><path d="M9 17V20M12 17V20M15 17V20"/></svg>`;
+  if (/Heat|Fire|火焰/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3C15 7 18 10 18 14A6 6 0 1 1 6 14C6 11 8 8 10 7C10 9 11 10 12 10C12 7 12 5 12 3Z"/></svg>`;
+  if (/Cold|Ice|寒冷|冰/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2V22M3 7L21 17M21 7L3 17M9 4L12 7L15 4M9 20L12 17L15 20"/></svg>`;
+  if (/Electric|Lightning|闪电|雷/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2L4 14H11L10 22L20 10H13L13 2Z"/></svg>`;
+  if (/Health|生命|治疗/i.test(key)) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20S4 14.5 4 9A4.5 4.5 0 0 1 12 6.2A4.5 4.5 0 0 1 20 9C20 14.5 12 20 12 20Z"/></svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3L15 9L21 12L15 15L12 21L9 15L3 12L9 9L12 3Z"/></svg>`;
+}
+
+function getElementToneClass(label, statName) {
+  const s = (label || '') + ' ' + (statName || '');
+  if (/瘟疫|Plague/i.test(s)) return 'c-plague';
+  if (/火焰|Heat|Fire/i.test(s)) return 'c-heat';
+  if (/寒冷|冰霜|Cold|Ice/i.test(s)) return 'c-cold';
+  if (/闪电|雷电|Electric|Lightning/i.test(s)) return 'c-electric';
+  if (/体力|生命|治疗|Stamina|Health|Heal/i.test(s)) return 'c-stamina';
+  return '';
+}
+
+const FACTIONS = [
+  { id: 3, name: '本源神教团', classes: [
+    { id: 4, name: '牧师' }, { id: 31, name: '圣战骑士' }, { id: 37, name: '僧人' }, { id: 12, name: '圣骑士' }
+  ]},
+  { id: 1, name: '猎人公会', classes: [
+    { id: 24, name: '弓箭手' }, { id: 22, name: '野蛮人' }, { id: 21, name: '狂战士' }, { id: 1, name: '掠夺者' }
+  ]},
+  { id: 2, name: '圣城卫队', classes: [
+    { id: 17, name: '龙骑兵' }, { id: 11, name: '守护者' }, { id: 30, name: '骑士' }, { id: 27, name: '哨兵' }
+  ]},
+  { id: 4, name: '赶海人', classes: [
+    { id: 10, name: '蛮兵' }, { id: 2, name: '割喉者' }, { id: 3, name: '剑斗士' }, { id: 29, name: '军阀' }
+  ]},
+  { id: 6, name: '断手会', classes: [
+    { id: 15, name: '刺客' }, { id: 34, name: '预言者' }, { id: 25, name: '游侠' }, { id: 16, name: '幽魂' }
+  ]},
+  { id: 5, name: '不言者', classes: [
+    { id: 8, name: '冰霜法师' }, { id: 40, name: '瘟疫使者' }, { id: 7, name: '炎术师' }, { id: 9, name: '驭雷者' }
+  ]}
+];
+
+const CLASS_INFO = new Map();
+for (const f of FACTIONS) {
+  for (const c of f.classes) CLASS_INFO.set(c.id, { className: c.name, factionId: f.id, factionName: f.name });
+}
+
+const CATEGORIES = [
+  { key: 'class_insight', label: '洞察 · 国度与瘟疫' },
+  { key: 'boss_summon', label: 'Boss 召唤 · 随地' },
+  { key: 'build_loadouts', label: 'BD 配装 · 一键换装' },
+  { key: 'weapon', label: '武器 · 职业' },
+  { key: 'armor', label: '防具 · 套装' },
+  { key: 'ring', label: '戒指饰品' },
+  { key: 'gem', label: '镶嵌宝石' },
+  { key: 'rune', label: '技能符文' },
+  { key: 'consumable', label: '消耗与余烬' },
+  { key: 'resource', label: '材料与资源' },
+  { key: 'recipe', label: '蓝图与配方' },
+  { key: 'tool', label: '采集工具' },
+  { key: 'housing', label: '家具建筑' },
+  { key: 'misc', label: '任务与杂项' },
+  { key: 'all', label: '全部典籍' }
+];
+
+const SECONDARY_LABELS = {
+  3:'单手武器', 4:'双手武器', 5:'远程武器', 6:'法杖/魔杖', 7:'盾牌', 8:'副手武器', 9:'法球',
+  10:'身体 护甲', 11:'头部 护甲', 12:'腿部 护甲', 13:'手部 护甲', 14:'戒指', 15:'护符', 16:'工具',
+  17:'种子', 19:'恢复', 20:'口粮', 21:'投掷', 22:'药剂', 23:'箭袋', 25:'家具',
+  26:'食材', 29:'基础材料', 30:'高级材料', 31:'附魔材料', 35:'堕落余烬',
+  39:'肥料', 44:'武器油', 45:'炸弹', 48:'芬利首领信物 (Boss材料)', 54:'简餐', 55:'佳肴', 56:'盛宴',
+  57:'食谱', 58:'蓝图', 60:'符文', 61:'余烬', 62:'文献', 63:'配方', 64:'实用符文'
+};
+
+const ARMOR_SLOT_ORDER = { 1: 0, 2: 1, 4: 2, 3: 3 };
+const ARMOR_SLOT_NAME = { 1: '头部', 2: '身体', 3: '腿部', 4: '手部', 5: '戒指' };
+const ARMOR_MAT_META = {
+  1: { label: '布甲', en: 'Cloth', color: '#7db8f0', bg: 'rgba(125,184,240,0.14)', border: 'rgba(125,184,240,0.42)' },
+  2: { label: '皮甲', en: 'Leather', color: '#d8a66c', bg: 'rgba(216,166,108,0.14)', border: 'rgba(216,166,108,0.42)' },
+  3: { label: '锁甲', en: 'Mesh', color: '#a8c2b0', bg: 'rgba(168,194,176,0.14)', border: 'rgba(168,194,176,0.42)' },
+  4: { label: '板甲', en: 'Plate', color: '#e28f82', bg: 'rgba(226,143,130,0.14)', border: 'rgba(226,143,130,0.42)' }
+};
+function renderArmorMatBadge(mat) {
+  const m = ARMOR_MAT_META[mat];
+  if (!m) return '';
+  return `<span class="badge" style="color:${m.color};background:${m.bg};border:1px solid ${m.border}">${m.label}</span>`;
+}
+
+const WEAPON_CLASS_LABELS = {
+  1:'直剑', 2:'曲剑', 3:'胁差', 4:'刺剑', 5:'长矛', 6:'棍棒', 7:'单手斧', 8:'单手锤',
+  9:'镰刀', 10:'戟', 11:'长棍', 12:'巨锤', 13:'巨斧', 14:'大剑', 15:'大曲剑', 16:'大棍棒',
+  17:'双匕首', 18:'拳套', 20:'弓', 21:'大弓', 22:'匕首', 23:'钉头锤', 24:'法杖', 25:'魔杖',
+  26:'火把', 27:'短刀', 29:'权杖', 30:'弩', 31:'法球', 32:'双节棍', 33:'鞭', 34:'太刀',
+  35:'法典', 36:'烟斗', 37:'弩枪', 38:'轻盾', 39:'中盾', 40:'大盾'
+};
+
+const DAMAGE_SCHOOL_LABELS = { 1:'流血', 4:'火焰', 5:'冰霜', 6:'雷电', 7:'瘟疫', 9:'物理' };
+
+const STAT_ZH = {
+  Damage:'攻击力', BaseDamage:'基础攻击', MinDamage:'最小伤害', MaxDamage:'最大伤害',
+  RuneDamage:'符文伤害', DestructiblesDamage:'破坏物伤害', BackstabDamage:'背刺伤害',
+  Armor:'护甲', Armour:'护甲', Weight:'重量', Durability:'耐久度', MaxDurability:'最大耐久',
+  PoiseDefense:'韧性防御', PoiseDamage:'削韧', FocusGain:'专注获取', FocusGainOnHit:'命中获专注',
+  FocusGainOnBlock:'格挡获专注', AttackStaminaCost:'攻击耗体', StaminaCost:'耐力消耗',
+  BlockEfficiency:'格挡效率', BlockResistance:'格挡减伤', BlockPoise:'格挡韧性',
+  PoiseDamageOnBlock:'格挡削韧', ParryWindow:'招架窗口', RequiredLevel:'需求等级',
+  MaxHealth:'最大生命值', MaxStamina:'最大体力', MaxFocus:'最大专注',
+  PlagueDamage:'瘟疫伤害', HeatDamage:'火焰伤害', ColdDamage:'寒冷伤害', ElectricDamage:'闪电伤害',
+  PhysicalDamage:'物理伤害', RangedDamage:'远程伤害', MeleeDamage:'近战伤害', SpellDamage:'法术伤害'
+};
+
+const ARMOR_BUILD_FILTERS = [
+  { key: 'all', label: '全部套装' },
+  { key: 'ranged', label: '远程 / 弓箭', re: /远程|箭|弓|Ranged|Projectile/i },
+  { key: 'electric', label: '闪电', re: /雷电|闪电|电击|Electric|Lightning/i },
+  { key: 'heat', label: '火焰', re: /火焰|燃烧|火伤|Heat|Fire/i },
+  { key: 'cold', label: '寒冷', re: /冰霜|寒冷|冻结|Cold|Ice|Frost/i },
+  { key: 'plague', label: '瘟疫', re: /瘟疫|疫腐|Plague/i },
+  { key: 'physical', label: '物理 / 暴击 / 近战', re: /物理|近战|暴击|重击|Physical|Melee|Critical/i },
+  { key: 'focus', label: '专注 / 法术 / 技能', re: /专注|法术|符文|技能|Focus|Spell|Rune/i },
+  { key: 'defense', label: '体力 / 生命 / 治疗', re: /体力|生命|治疗|护甲|韧性|Health|Stamina|Armor|Heal/i }
+];
+
+let allItems = [];
+let itemByGuid = new Map();
+let allEnchants = [];
+let setModMap = {};
+let enchantByGuid = new Map();
+let gemsList = [];
+
+let buildsState = { inWorld: false, live: null, custom: [], presets: [], classTraits: {}, cerimCores: {} };
+let buildsTabFilter = 'all'; // 'all' | 'custom' | 'presets'
+let selectedBuildRef = null; // { kind: 'live'|'custom'|'preset', id: string }
+let bdCaptureName = '';
+let bdCaptureDesc = '';
+let bdApplyBusy = false;
+
+let activeCat = 'weapon';
+let weaponFactionFilter = 0;
+let weaponClassFilter = 0;
+let showFactionMatrix = true;
+
+let armorGroupBySet = true;
+let armorMatFilter = 0; // 0=全部, 1=布甲, 2=皮甲, 3=锁甲, 4=板甲
+let armorBuildFilter = 'all';
+let armorClassFilter = 0;
+let resourceSubFilter = 'all';
+
+let filterUniqueOnly = false;
+let filterEquipOnly = false;
+let filterLocalizedOnly = true;
+let searchTerm = '';
+let renderLimit = 140;
+let selectedItem = null;
+let liveStats = [];
+let liveInherent = [];
+let lastWarmDone = -1;
+
+let classInsightState = { inWorld: false, currentClass: 0, points: {} };
+let realmDiffState = { inWorld: false, current: -1, canChange: false, levels: [] };
+let plagueState = { inWorld: false, valid: false, infectionLevel: 0, maxInfectionLevel: 3, currentExp: 0, hasOutbreak: false, anyRunsActive: false, globalPlagueLevel: 0, globalPlagueMin: 0, globalPlagueMax: 30 };
+let selectedInsightClass = 0; // 0 = current equipped class, >0 = specific classId
+let insightGrantAmount = 5000;
+
+let bossListState = { inWorld: false, bossHpMultiplier: 1.0, enemyHpMultiplier: 1.0, summonedCount: 0, summoned: [], npcs: [] };
+let bossOnlyFilter = true;
+let bossSummonLevel = 21;
+let bossSummonCount = 1;
+let selectedBoss = null;
+
+function formatRealmDiffName(name, val, idx, total) {
+  const n = (name || '').toLowerCase();
+  if (/unspoken|hard|extreme|nightmare|torment|high|brutal/.test(n)) return `最高难度 · ${name}`;
+  if (/calm|story|easy|casual|peace|low/.test(n)) return `轻松难度 · ${name}`;
+  if (/default|normal|standard|medium|torn/.test(n)) return `标准难度 · ${name}`;
+  if (total >= 2 && idx === total - 1) return `最高难度 · ${name}`;
+  return `${name} (${val})`;
+}
+
+function estimateRequiredHeroLevel(itemLvl) {
+  const lvl = Number(itemLvl) || 1;
+  // Verified from live PTR LootConfigData.LevelRequirementsScalingCurve
+  const pts = [[1,1],[2.03,1],[3,5],[4,8],[8,18],[13,28],[19,38],[26,48],[34,55],[40,55]];
+  if (lvl <= pts[0][0]) return 1;
+  for (let i = 1; i < pts.length; i++) {
+    if (lvl <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const t = (lvl - x0) / (x1 - x0);
+      return Math.round(y0 + t * (y1 - y0));
+    }
+  }
+  return 55;
+}
+
+function getLevelHintInfo(lvl) {
+  const req = estimateRequiredHeroLevel(lvl);
+  if (lvl <= 11) {
+    return { cls: 'ok', text: `预计需求人物 Lv.${req} ｜ PTR 正常合法范围（满级3级铁匠上限为 Lv.11）` };
+  }
+  if (lvl <= 14) {
+    return { cls: 'warn', text: `预计需求人物 Lv.${req} ｜ 超出铁匠上限，但 30 级人物仍可穿戴（Lv.14 为极限）` };
+  }
+  return { cls: 'danger', text: `⚠️ 预计需求人物 Lv.${req} ｜ 当前 PTR 人物上限 30 级，≥Lv.15 装备将红字无法穿戴！` };
+}
+
+let cust = {
+  count: 1,
+  rarity: 0,
+  upgradeLevel: 1,
+  traitGuid: 0,
+  gemSlotCount: 2,
+  fusionLinks: 1,
+  gems: [0, 0, 0, 0],
+  enchants: [],
+  enchSearch: '',
+  enchTab: 'pos'
+};
+
+function cleanText(s) {
+  if (!s) return '';
+  return s
+    .replace(/<[^>]+>/g, '')
+    .replace(/\[Stat[^\]]*\]/gi, '')
+    .replace(/\[!?\/?s[^\]]*\]/gi, '')
+    .replace(/\{0\}/g, '[数值]')
+    .replace(/\{1\}/g, '[数值]')
+    .replace(/\s+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function formatInherentBonus(m) {
+  let raw = cleanText(m.name) || cleanText(m.desc) || STAT_ZH[m.statName] || m.statName || '固有属性';
+  if (raw === 'Base Stamina Cost') raw = '基础耐力消耗';
+  else if (raw === 'Base Focus Gain') raw = '基础专注获取';
+  raw = raw.replace(/\[数值\]/g, '烟斗增益');
+  const label = raw;
+  if (!m.hasVal) return { label, valText: '固有特效' };
+  const v = Number(m.val !== undefined ? m.val : m.value);
+  const isPct = (m.modType === 1) || (Math.abs(v) > 0 && Math.abs(v) < 1.5);
+  let valText = '';
+  if (isPct) {
+    const pct = Math.round(v * 1000) / 10;
+    valText = (pct >= 0 ? '+' : '') + pct + '%';
+  } else {
+    const num = Math.round(v * 10) / 10;
+    valText = (num >= 0 ? '+' : '') + num;
+  }
+  return { label, valText };
+}
+
+function getItemInherentList(it) {
+  if (!it || !it.setMods || it.setMods.length === 0) return [];
+  const res = [];
+  for (const mg of it.setMods) {
+    const m = setModMap[mg];
+    if (!m) continue;
+    const f = formatInherentBonus(m);
+    if (!f.label && !f.valText) continue;
+    res.push({ ...f, statName: m.statName || '' });
+  }
+  return res;
+}
+
+const ARMOR_SUFFIX_RE = /(头盔|战盔|重盔|轻盔|头颅|头冠|皇冠|面罩|面具|面甲|兜帽|礼帽|颅帽|兜巾|头巾|帽|冠|盔|斗篷|罩衣|披风|胸甲|护胸|战甲|铠甲|重甲|轻甲|锁甲|板甲|皮甲|外套|长袍|外衣|上衣|大衣|马甲|背心|法袍|长衣|衣|袍|甲|手套|护手|臂铠|护腕|手甲|指套|护臂|腕甲|护腿|腿甲|长裤|短裤|马裤|裤子|战裙|腰裙|胫甲|战靴|长靴|靴|裤)$/;
+function deriveArmorSetName(it) {
+  const nm = (it.name || '').trim();
+  if (!nm) return '未命名套装';
+  let base = nm.replace(ARMOR_SUFFIX_RE, '').replace(/[的之]$/, '').trim();
+  if (base.length < 2) base = nm;
+  return base;
+}
+
+function showToast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function postNative(msg) {
+  try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(msg); } catch {}
+}
+
+document.getElementById('dragBar').addEventListener('mousedown', () => postNative('drag'));
+document.getElementById('btnHide').addEventListener('click', () => postNative('hide'));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') postNative('hide'); });
+window.__onOverlayShown = () => { pollStatus(); document.getElementById('searchInput').focus(); };
+
+document.getElementById('btnOpenCiTab').addEventListener('click', () => {
+  activeCat = 'class_insight';
+  renderSidebar();
+  renderCenter();
+  fetchClassInsightState();
+});
+
+document.getElementById('btnTopCiGrant').addEventListener('click', async () => {
+  const amt = parseInt(document.getElementById('topCiAmt').value, 10) || 0;
+  if (amt <= 0) { showToast('请输入大于 0 的洞察值', true); return; }
+  await grantClassInsight(0, amt);
+});
+
+async function fetchClassInsightState() {
+  try {
+    const [r1, r2, r3] = await Promise.all([
+      fetch(API + '/api/class-insight'),
+      fetch(API + '/api/realm-difficulty'),
+      fetch(API + '/api/plague-level')
+    ]);
+    const d1 = await r1.json();
+    const d2 = await r2.json();
+    const d3 = await r3.json();
+    if (d1 && d1.ok) {
+      classInsightState = d1;
+      updateTopClassBadge();
+    }
+    if (d2 && d2.ok) {
+      realmDiffState = d2;
+    }
+    if (d3 && d3.ok) {
+      plagueState = d3;
+    }
+    if (activeCat === 'class_insight') renderCenter();
+  } catch {}
+}
+
+async function setPlagueLevelNow(payload) {
+  try {
+    const r = await fetch(API + '/api/plague-level', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (d.state && d.state.ok) plagueState = d.state;
+    showToast(d.message || (d.ok ? '瘟疫等级已修改' : '修改失败'), !d.ok);
+    if (activeCat === 'class_insight') renderCenter();
+  } catch {
+    showToast('请求失败：请确认游戏正在运行且已进入国度', true);
+  }
+}
+
+async function setRealmDifficulty(level) {
+  try {
+    const r = await fetch(API + '/api/realm-difficulty', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level })
+    });
+    const d = await r.json();
+    if (d.state && d.state.ok) realmDiffState = d.state;
+    showToast(d.message || (d.ok ? '国度难度已修改' : '修改失败'), !d.ok);
+    if (activeCat === 'class_insight') renderCenter();
+  } catch {
+    showToast('请求失败：请确认游戏正在运行', true);
+  }
+}
+
+function updateTopClassBadge() {
+  const el = document.getElementById('topCurCls');
+  if (!el) return;
+  if (!classInsightState.inWorld) {
+    el.textContent = '洞察直领：待进图';
+    return;
+  }
+  const cid = classInsightState.currentClass || 0;
+  const ci = CLASS_INFO.get(cid);
+  if (ci) {
+    const pts = (classInsightState.points && classInsightState.points[String(cid)]) || 0;
+    el.textContent = `${ci.className} · ${pts}`;
+  } else {
+    el.textContent = '当前未持职业武器';
+  }
+}
+
+async function grantClassInsight(classId, amount) {
+  const amt = Math.max(1, Math.min(60000, parseInt(amount, 10) || 0));
+  try {
+    const r = await fetch(API + '/api/class-insight', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classId, amount: amt })
+    });
+    const d = await r.json();
+    if (d.state && d.state.ok) {
+      classInsightState = d.state;
+      updateTopClassBadge();
+    }
+    showToast(d.message || (d.ok ? '已获取洞察值' : '获取失败'), !d.ok);
+    if (activeCat === 'class_insight') renderCenter();
+  } catch {
+    showToast('请求失败：请确认游戏正在运行', true);
+  }
+}
+
+async function fetchBossListState(notify = false) {
+  try {
+    const r = await fetch(API + '/api/bosses');
+    const d = await r.json();
+    if (d && d.ok) {
+      const prevLen = (bossListState.npcs || []).length;
+      const prevNames = (bossListState.npcs || []).slice(0, 8).map(x => x.name).join('|');
+      const prevSummoned = bossListState.summonedCount || 0;
+      const prevMult = Number(bossListState.bossHpMultiplier || 1);
+      const prevEnemyMult = Number(bossListState.enemyHpMultiplier || 1);
+      bossListState = d;
+      const nextNames = (d.npcs || []).slice(0, 8).map(x => x.name).join('|');
+      const nextSummoned = d.summonedCount || 0;
+      const nextMult = Number(d.bossHpMultiplier || 1);
+      const nextEnemyMult = Number(d.enemyHpMultiplier || 1);
+      if (prevLen !== (d.npcs || []).length || prevNames !== nextNames || prevSummoned !== nextSummoned || Math.abs(prevMult - nextMult) > 0.001 || Math.abs(prevEnemyMult - nextEnemyMult) > 0.001) {
+        renderSidebar();
+        if (activeCat === 'boss_summon') {
+          renderCenter();
+          if (selectedBoss) renderBossInspector(selectedBoss);
+        }
+      }
+      if (notify) {
+        const bCnt = (d.npcs || []).filter(x => x.isBoss).length;
+        showToast(`已同步 ${bCnt} 个 Boss / ${(d.npcs || []).length} 个可召唤敌人`);
+      }
+    }
+  } catch {
+    if (notify) showToast('读取 Boss 列表失败：请确认已进入世界', true);
+  }
+}
+
+async function summonBossNow(spawnerGuid, level, count) {
+  try {
+    const r = await fetch(API + '/api/summon-boss', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spawnerGuid, level, count })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已召唤' : '召唤失败'), !d.ok);
+    if (d.ok) setTimeout(() => fetchBossListState(false), 180);
+  } catch {
+    showToast('召唤请求失败：请确认游戏正在运行且已进入世界', true);
+  }
+}
+
+async function setBossHpMultiplierNow(mult) {
+  const m = Math.max(0.1, Math.min(100, Number(mult) || 1));
+  try {
+    const r = await fetch(API + '/api/boss-hp-multiplier', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ multiplier: m })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      bossListState.bossHpMultiplier = d.multiplier ?? m;
+      if (activeCat === 'boss_summon') {
+        renderCenter();
+        if (selectedBoss) renderBossInspector(selectedBoss);
+      }
+    }
+    showToast(d.message || (d.ok ? `Boss 血量倍率已设为 ${m}x` : '设置失败'), !d.ok);
+  } catch {
+    showToast('设置 Boss 血量倍率失败：请确认游戏正在运行', true);
+  }
+}
+
+async function setEnemyHpMultiplierNow(mult) {
+  const m = Math.max(0.1, Math.min(100, Number(mult) || 1));
+  try {
+    const r = await fetch(API + '/api/enemy-hp-multiplier', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ multiplier: m })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      bossListState.enemyHpMultiplier = d.multiplier ?? m;
+      if (activeCat === 'boss_summon') {
+        renderCenter();
+        if (selectedBoss) renderBossInspector(selectedBoss);
+      }
+    }
+    showToast(d.message || (d.ok ? `普通敌人血量倍率已设为 ${m}x` : '设置失败'), !d.ok);
+  } catch {
+    showToast('设置普通敌人血量倍率失败：请确认游戏正在运行', true);
+  }
+}
+
+async function clearSummonedBossesNow(entity = '') {
+  try {
+    const payload = entity ? { entity: String(entity) } : {};
+    const r = await fetch(API + '/api/clear-bosses', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已消除召唤 Boss' : '消除失败'), !d.ok);
+    setTimeout(() => fetchBossListState(false), 120);
+  } catch {
+    showToast('消除请求失败：请确认游戏正在运行且已进入世界', true);
+  }
+}
+
+document.getElementById('btnRefresh').addEventListener('click', () => { loadAllData(true); fetchClassInsightState(); fetchBossListState(false); fetchBuildsState(false); });
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim().toLowerCase();
+  renderLimit = 140;
+  renderCenter();
+});
+
+async function pollStatus() {
+  try {
+    const r = await fetch(API + '/api/status');
+    const st = await r.json();
+    fetchClassInsightState();
+    if (st.inWorld) fetchBossListState(false);
+    if (activeCat === 'build_loadouts' || buildsState.presets.length === 0) fetchBuildsState(false);
+
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    if (st.inWorld) {
+      dot.className = 'dot ok';
+      txt.textContent = `圣城已连接 · ${st.itemCount} 典籍`;
+    } else if (st.ready) {
+      dot.className = 'dot warn';
+      txt.textContent = `典籍就绪 · 进图可赐物`;
+    } else {
+      dot.className = 'dot';
+      txt.textContent = '等待游戏加载...';
+    }
+
+    const wb = document.getElementById('warmBar');
+    if (st.localizedTotal > 0 && st.localizedDone < st.localizedTotal) {
+      wb.classList.add('show');
+      const pct = Math.min(100, Math.round(st.localizedDone * 100 / st.localizedTotal));
+      document.getElementById('warmText').textContent = `正在誊抄圣城全物品与铭文 (${st.localizedDone}/${st.localizedTotal}) ${pct}%`;
+      document.getElementById('warmFill').style.width = pct + '%';
+      if (allItems.length === 0 || (st.localizedDone - lastWarmDone >= 280)) {
+        lastWarmDone = st.localizedDone;
+        loadAllData(false);
+      }
+    } else if (st.localizedTotal > 0 && st.localizedDone >= st.localizedTotal) {
+      wb.classList.remove('show');
+      if (lastWarmDone !== st.localizedTotal) {
+        lastWarmDone = st.localizedTotal;
+        loadAllData(false);
+      }
+    }
+  } catch {
+    document.getElementById('statusDot').className = 'dot';
+    document.getElementById('statusText').textContent = '未连接至游戏';
+  }
+}
+
+async function loadAllData(notify) {
+  try {
+    const [catRes, modRes] = await Promise.all([
+      fetch(API + '/api/catalog'),
+      fetch(API + '/api/modifiers')
+    ]);
+    const catData = await catRes.json();
+    const modData = await modRes.json();
+    allItems = catData.items || [];
+    itemByGuid = new Map();
+    for (const it of allItems) itemByGuid.set(String(it.guid), it);
+    setModMap = catData.setModMap || {};
+    allEnchants = modData.enchantments || [];
+    enchantByGuid = new Map();
+    for (const e of allEnchants) enchantByGuid.set(e.guid, e);
+    gemsList = allItems.filter(it => it.cat === 'gem');
+
+    if (selectedItem) {
+      const fresh = allItems.find(x => x.guid === selectedItem.guid);
+      if (fresh) selectedItem = fresh;
+    }
+
+    renderSidebar();
+    renderCenter();
+    if (selectedItem) renderInspector();
+    if (notify) showToast(`已同步 ${allItems.length} 件器物与 ${allEnchants.length} 条铭文`);
+  } catch {
+    if (notify) showToast('同步失败：请确认游戏正在运行', true);
+  }
+}
+
+function isFinleyKeepsake(it) {
+  return Boolean(it && (it.filter === 48 || /finley|keepsake/i.test((it.desc || '') + ' ' + (it.flavour || ''))));
+}
+
+function isVisibleItem(it) {
+  const searchingEnglish = Boolean(searchTerm && /[a-z]/i.test(searchTerm));
+  if (filterLocalizedOnly && !searchingEnglish && !isFinleyKeepsake(it) && !/[\u4e00-\u9fff]/.test(it.name || '')) return false;
+  if (filterUniqueOnly && !it.uniq) return false;
+  if (filterEquipOnly && !(it.equip && (it.maxUpg > 0 || it.eType > 0))) return false;
+  return true;
+}
+
+function renderSidebar() {
+  const counts = { all: 0 };
+  for (const it of allItems) {
+    if (!isVisibleItem(it)) continue;
+    counts.all++;
+    counts[it.cat] = (counts[it.cat] || 0) + 1;
+  }
+  const sb = document.getElementById('sidebar');
+  let html = '';
+  for (const c of CATEGORIES) {
+    const bossCnt = (bossListState.npcs || []).filter(x => x.isBoss).length;
+    const bdCnt = (buildsState.custom ? buildsState.custom.length : 0) + (buildsState.presets ? buildsState.presets.length : 0);
+    const badgeVal = c.key === 'class_insight' ? '24'
+      : (c.key === 'boss_summon' ? bossCnt
+      : (c.key === 'build_loadouts' ? bdCnt : (counts[c.key] || 0)));
+    html += `<button class="cat-btn ${activeCat === c.key ? 'active' : ''}" data-cat="${c.key}">
+      <span class="cat-left">${CAT_SVGS[c.key] || ''}<span>${c.label}</span></span>
+      <span class="cat-cnt">${badgeVal}</span>
+    </button>`;
+  }
+  html += `<div class="orn-sep"><span></span></div>
+    <label class="side-check"><input type="checkbox" id="chkLoc" ${filterLocalizedOnly ? 'checked' : ''}> 隐藏内部未汉化项</label>
+    <label class="side-check"><input type="checkbox" id="chkUniq" ${filterUniqueOnly ? 'checked' : ''}> 仅看传奇唯一</label>
+    <label class="side-check"><input type="checkbox" id="chkEquip" ${filterEquipOnly ? 'checked' : ''}> 仅看可锻造装备</label>`;
+  sb.innerHTML = html;
+
+  sb.querySelectorAll('.cat-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      activeCat = b.dataset.cat; renderLimit = 140;
+      if (activeCat === 'boss_summon') fetchBossListState(false);
+      if (activeCat === 'build_loadouts') fetchBuildsState(false);
+      renderSidebar(); renderCenter();
+    });
+  });
+  document.getElementById('chkLoc').addEventListener('change', (e) => {
+    filterLocalizedOnly = e.target.checked; renderLimit = 140; renderSidebar(); renderCenter();
+  });
+  document.getElementById('chkUniq').addEventListener('change', (e) => {
+    filterUniqueOnly = e.target.checked; renderLimit = 140; renderSidebar(); renderCenter();
+  });
+  document.getElementById('chkEquip').addEventListener('change', (e) => {
+    filterEquipOnly = e.target.checked; renderLimit = 140; renderSidebar(); renderCenter();
+  });
+}
+
+function renderSubPanel() {
+  const host = document.getElementById('subPanelHost');
+  if (activeCat === 'weapon') {
+    const wepCountByClass = {};
+    let neutralCount = 0;
+    let totalWep = 0;
+    for (const it of allItems) {
+      if (it.cat !== 'weapon' || !isVisibleItem(it)) continue;
+      totalWep++;
+      if (!it.ccls || !CLASS_INFO.has(it.ccls)) neutralCount++;
+      else wepCountByClass[it.ccls] = (wepCountByClass[it.ccls] || 0) + 1;
+    }
+
+    let html = `<div class="sub-panel">
+      <div class="sub-panel-top">
+        <div class="pill-row">
+          <button class="pill ${weaponFactionFilter === 0 && weaponClassFilter === 0 ? 'active' : ''}" id="wfAll">全部武器 (${totalWep})</button>
+          <button class="pill ${weaponFactionFilter === -1 ? 'active' : ''}" id="wfNeutral">盾牌 / 副手 / 箭袋 / 通用 (${neutralCount})</button>
+          ${weaponClassFilter > 0 ? `<span style="font-family:var(--font-serif);font-size:11.5px;color:var(--brass-hi)">◆ ${CLASS_INFO.get(weaponClassFilter).factionName} · ${CLASS_INFO.get(weaponClassFilter).className}</span>` :
+            (weaponFactionFilter > 0 ? `<span style="font-family:var(--font-serif);font-size:11.5px;color:var(--brass-hi)">◆ ${FACTIONS.find(x => x.id === weaponFactionFilter).name}</span>` : '')}
+        </div>
+        <button class="chip-btn" id="btnToggleMatrix">${showFactionMatrix ? '收起阵营战旗' : '展开阵营战旗'}</button>
+      </div>`;
+
+    if (showFactionMatrix) {
+      html += `<div class="faction-grid">`;
+      for (const f of FACTIONS) {
+        const fActive = (weaponFactionFilter === f.id && weaponClassFilter === 0);
+        html += `<div class="faction-col fc-${f.id}${fActive ? ' f-active' : ''}">
+          <div class="faction-banner" data-fid="${f.id}" title="点击筛选「${f.name}」全部武器">
+            ${FACTION_SVGS[f.id] || ''}
+            <span class="faction-name">${f.name}</span>
+          </div>
+          <div class="cls-list">`;
+        for (const c of f.classes) {
+          const cnt = wepCountByClass[c.id] || 0;
+          const act = weaponClassFilter === c.id ? ' active' : '';
+          html += `<button class="cls-btn${act}" data-cid="${c.id}" data-fid="${f.id}">
+            <span class="cls-left"><span class="cls-gem"></span><span>${c.name}</span></span>
+            <span class="cls-cnt">${cnt}</span>
+          </button>`;
+        }
+        html += `</div></div>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+    host.innerHTML = html;
+
+    document.getElementById('wfAll').addEventListener('click', () => { weaponFactionFilter = 0; weaponClassFilter = 0; renderCenter(); });
+    document.getElementById('wfNeutral').addEventListener('click', () => { weaponFactionFilter = -1; weaponClassFilter = 0; renderCenter(); });
+    document.getElementById('btnToggleMatrix').addEventListener('click', () => { showFactionMatrix = !showFactionMatrix; renderSubPanel(); });
+    host.querySelectorAll('.faction-banner').forEach(h => {
+      h.addEventListener('click', () => {
+        const fid = Number(h.dataset.fid);
+        if (weaponFactionFilter === fid && weaponClassFilter === 0) weaponFactionFilter = 0;
+        else { weaponFactionFilter = fid; weaponClassFilter = 0; }
+        renderCenter();
+      });
+    });
+    host.querySelectorAll('.cls-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const cid = Number(b.dataset.cid);
+        const fid = Number(b.dataset.fid);
+        if (weaponClassFilter === cid) { weaponClassFilter = 0; weaponFactionFilter = 0; }
+        else { weaponClassFilter = cid; weaponFactionFilter = fid; }
+        renderCenter();
+      });
+    });
+  } else if (activeCat === 'armor') {
+    const visibleArmors = allItems.filter(it => it.cat === 'armor' && isVisibleItem(it));
+    const matCounts = { 0: visibleArmors.length, 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const it of visibleArmors) {
+      if (it.armorMat >= 1 && it.armorMat <= 4) matCounts[it.armorMat]++;
+    }
+    const matPills = [
+      { id: 0, label: `全部防具 (${matCounts[0]})`, style: '' },
+      { id: 1, label: `布甲 (${matCounts[1]})`, style: armorMatFilter===1 ? '' : 'border-color:rgba(125,184,240,0.4);color:#7db8f0' },
+      { id: 2, label: `皮甲 (${matCounts[2]})`, style: armorMatFilter===2 ? '' : 'border-color:rgba(216,166,108,0.4);color:#d8a66c' },
+      { id: 3, label: `锁甲 (${matCounts[3]})`, style: armorMatFilter===3 ? '' : 'border-color:rgba(168,194,176,0.4);color:#a8c2b0' },
+      { id: 4, label: `板甲 (${matCounts[4]})`, style: armorMatFilter===4 ? '' : 'border-color:rgba(226,143,130,0.4);color:#e28f82' }
+    ];
+    let html = `<div class="sub-panel">
+      <div class="sub-panel-top">
+        <div class="pill-row">`;
+    for (const mp of matPills) {
+      html += `<button class="pill ${armorMatFilter === mp.id ? 'active' : ''}" data-amat="${mp.id}"${mp.style ? ` style="${mp.style}"` : ''}>${mp.label}</button>`;
+    }
+    html += `</div>
+        <div class="row" style="gap:5px">
+          <select id="armorClsSel" class="styled-select" style="width:132px;height:27px;font-size:11.5px">
+            <option value="0">全部职业防具</option>
+            ${FACTIONS.map(f => `<optgroup label="${f.name}">${f.classes.map(c =>
+              `<option value="${c.id}" ${armorClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}</optgroup>`).join('')}
+          </select>
+          <button class="chip-btn ${armorGroupBySet ? 'active' : ''}" id="btnArmorMode">${armorGroupBySet ? '按套装归类' : '单件平铺'}</button>
+        </div>
+      </div>
+      <div class="pill-row" style="margin-top:6px">`;
+    for (const bf of ARMOR_BUILD_FILTERS) {
+      html += `<button class="pill ${armorBuildFilter === bf.key ? 'active' : ''}" data-ab="${bf.key}">${bf.label}</button>`;
+    }
+    html += `</div>
+    </div>`;
+    host.innerHTML = html;
+
+    host.querySelectorAll('[data-amat]').forEach(b => {
+      b.addEventListener('click', () => { armorMatFilter = Number(b.dataset.amat); renderLimit = 140; renderCenter(); });
+    });
+    host.querySelectorAll('[data-ab]').forEach(b => {
+      b.addEventListener('click', () => { armorBuildFilter = b.dataset.ab; renderCenter(); });
+    });
+    document.getElementById('armorClsSel').addEventListener('change', (e) => {
+      armorClassFilter = Number(e.target.value); renderCenter();
+    });
+    document.getElementById('btnArmorMode').addEventListener('click', () => {
+      armorGroupBySet = !armorGroupBySet; renderCenter();
+    });
+  } else if (activeCat === 'resource') {
+    const finleyCnt = allItems.filter(it => it.cat === 'resource' && isFinleyKeepsake(it)).length;
+    const totalRes = allItems.filter(it => it.cat === 'resource' && isVisibleItem(it)).length;
+    host.innerHTML = `<div class="sub-panel">
+      <div class="sub-panel-top">
+        <div class="pill-row">
+          <button class="pill ${resourceSubFilter === 'all' ? 'active' : ''}" data-rf="all">全部材料 (${totalRes})</button>
+          <button class="pill ${resourceSubFilter === 'finley' ? 'active' : ''}" data-rf="finley" style="${resourceSubFilter==='finley'?'':'border-color:rgba(216,186,124,0.45);color:var(--r-gold)'}">★ 芬利兑换 · Boss 首领信物 (${finleyCnt})</button>
+          <button class="pill ${resourceSubFilter === 'craft' ? 'active' : ''}" data-rf="craft">锻造 / 附魔材料</button>
+          <button class="pill ${resourceSubFilter === 'food' ? 'active' : ''}" data-rf="food">食材 / 种子 / 肥料</button>
+        </div>
+        <span style="font-size:11px;color:var(--stone)">支持顶部搜索框直接输入英文名（如 Shackle）</span>
+      </div>
+    </div>`;
+    host.querySelectorAll('[data-rf]').forEach(b => {
+      b.addEventListener('click', () => { resourceSubFilter = b.dataset.rf; renderLimit = 140; renderCenter(); });
+    });
+  } else {
+    host.innerHTML = '';
+  }
+}
+
+function matchesSearch(it) {
+  if (!searchTerm) return true;
+  const inhText = getItemInherentList(it).map(x => x.label + ' ' + x.valText).join(' ');
+  const uText = (it.uEnch || []).map(eg => { const e = enchantByGuid.get(eg); return e ? getEnchantLabel(e) : ''; }).join(' ');
+  const ci = CLASS_INFO.get(it.ccls);
+  const clsText = ci ? (ci.factionName + ' ' + ci.className) : '';
+  const finleyAliases = isFinleyKeepsake(it) ? ' 芬利 首领 信物 boss 兑换 材料 finley keepsake ' : '';
+  const matMeta = ARMOR_MAT_META[it.armorMat];
+  const matText = matMeta ? (' ' + matMeta.label + ' ' + matMeta.en + ' ') : '';
+  const hay = (it.name + ' ' + (it.enName || '') + ' ' + it.id + ' ' + it.desc + ' ' + (it.flavour || '') + ' ' + inhText + ' ' + uText + ' ' + clsText + finleyAliases + matText +
+               (SECONDARY_LABELS[it.filter] || '') + ' ' + (WEAPON_CLASS_LABELS[it.wcls] || '')).toLowerCase();
+  return hay.includes(searchTerm);
+}
+
+function getFilteredItems() {
+  return allItems.filter(it => {
+    if (!isVisibleItem(it)) return false;
+    if (activeCat !== 'all' && it.cat !== activeCat) return false;
+
+    if (activeCat === 'resource') {
+      if (resourceSubFilter === 'finley' && !isFinleyKeepsake(it)) return false;
+      if (resourceSubFilter === 'craft' && (isFinleyKeepsake(it) || ![29, 30, 31, 35].includes(it.filter))) return false;
+      if (resourceSubFilter === 'food' && ![17, 26, 39].includes(it.filter) && it.cls !== 'FishItemData' && it.cls !== 'SeedItemData') return false;
+    }
+
+    if (activeCat === 'weapon') {
+      if (weaponClassFilter > 0) {
+        if (it.ccls !== weaponClassFilter) return false;
+      } else if (weaponFactionFilter === -1) {
+        if (it.ccls && CLASS_INFO.has(it.ccls)) return false;
+      } else if (weaponFactionFilter > 0) {
+        const ci = CLASS_INFO.get(it.ccls);
+        if (!ci || ci.factionId !== weaponFactionFilter) return false;
+      }
+    }
+
+    if (activeCat === 'armor') {
+      if (armorMatFilter > 0 && (it.armorMat || 0) !== armorMatFilter) return false;
+      if (armorClassFilter > 0 && it.ccls !== armorClassFilter) return false;
+      if (armorBuildFilter !== 'all') {
+        const bf = ARMOR_BUILD_FILTERS.find(x => x.key === armorBuildFilter);
+        if (bf && bf.re) {
+          const inh = getItemInherentList(it).map(x => x.label + ' ' + x.statName).join(' ');
+          if (!bf.re.test(inh)) return false;
+        }
+      }
+    }
+
+    return matchesSearch(it);
+  });
+}
+
+function renderClassInsightPanel(box) {
+  document.getElementById('subPanelHost').innerHTML = '';
+  document.getElementById('resultCount').textContent = '6 阵营 · 24 职业';
+  box.className = 'item-list sets-mode';
+
+  const curCid = classInsightState.currentClass || 0;
+  const curInfo = CLASS_INFO.get(curCid);
+  const tgtInfo = selectedInsightClass > 0 ? CLASS_INFO.get(selectedInsightClass) : null;
+  const targetLabel = tgtInfo
+    ? `${tgtInfo.factionName} · ${tgtInfo.className}（当前 ${(classInsightState.points[String(selectedInsightClass)] || 0)}）`
+    : (curInfo ? `当前装备职业：${curInfo.factionName} · ${curInfo.className}（当前 ${(classInsightState.points[String(curCid)] || 0)}）` : '当前装备职业（请先进入世界或点选下方职业）');
+
+  const rdLevels = (realmDiffState.levels && realmDiffState.levels.length > 0)
+    ? realmDiffState.levels
+    : [{ val: 0, name: 'Level0' }, { val: 1, name: 'Level1' }, { val: 2, name: 'Level2' }];
+  const maxDiffLevel = rdLevels[rdLevels.length - 1];
+  const curDiffObj = rdLevels.find(x => x.val === realmDiffState.current);
+  const curDiffText = realmDiffState.inWorld && curDiffObj
+    ? formatRealmDiffName(curDiffObj.name, curDiffObj.val, rdLevels.indexOf(curDiffObj), rdLevels.length)
+    : (realmDiffState.inWorld ? `档位 ${realmDiffState.current}` : '请先进入目标国度');
+
+  let html = `<div class="ci-workspace">
+    <div class="ci-control-card">
+      <div class="ci-head">
+        <div class="ci-title">国度难度 · 底层强制切换</div>
+        <div class="ci-target-pill">◆ 当前国度难度：${escapeHtml(curDiffText)}</div>
+      </div>
+      <div style="font-size:12px;color:var(--ivory-dim);line-height:1.6">
+        直接调用底层 <b style="color:var(--brass-hi)">RealmDifficultyAPI::SetRealmDifficulty</b> 绕过热更隐藏的 UI 入口。
+        <span style="color:#ebd19a">联机共享国度推荐流程：你单独进入该国度 → 点下方「一键设为最高难度」→ 正常返回主菜单触发云端存档 → 关掉修改器再邀队友同玩，云端和队友会完美同步！</span>
+      </div>
+      <div class="ci-form-row">
+        ${rdLevels.map((lv, idx) => {
+          const isCur = realmDiffState.inWorld && realmDiffState.current === lv.val;
+          const isMax = (idx === rdLevels.length - 1);
+          const lbl = formatRealmDiffName(lv.name, lv.val, idx, rdLevels.length);
+          return `<button class="btn ${isMax ? 'btn-primary' : 'btn-secondary'}" data-setdiff="${lv.val}" style="height:32px;padding:0 14px;flex:0 0 auto;${isCur ? 'outline:1px solid var(--whisper);box-shadow:0 0 10px rgba(84,168,220,0.4)' : ''}">${isCur ? '✓ ' : ''}${escapeHtml(lbl)}</button>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="ci-control-card">
+      <div class="ci-head">
+        <div class="ci-title">瘟疫等级 · 动态实时修改</div>
+        <div class="ci-target-pill">◆ ${plagueState.inWorld && plagueState.valid
+          ? `地图规模 ${plagueState.escalationLevel || 0} 级${plagueState.escalationActive ? ' (爆发中)' : (plagueState.pendingEscalationLevel > 0 ? ' (下次预设 ' + plagueState.pendingEscalationLevel + ' 级)' : ' (未爆发)')} · 献祭强化 ${plagueState.infectionLevel || 0} 级 · 全局 Lv.${plagueState.globalPlagueLevel || 0}`
+          : '请先进入目标国度'}</div>
+      </div>
+      <div style="font-size:12px;color:var(--ivory-dim);line-height:1.6">
+        直接修改底层 <b style="color:var(--brass-hi)">RunnableAreaEscalationDirector（地图显示的瘟疫爆发规模 1~3 级）</b> 并同步更新献祭强化与区域增幅；当前若已有爆发区域，地图等级会<b style="color:#ebd19a">实时变更</b>（满级为 3 级）。
+      </div>
+      <div class="ci-form-row" style="flex-wrap:wrap;gap:6px">
+        <span style="font-family:var(--font-serif);font-size:12px;color:var(--ivory-dim);min-width:112px">地图瘟疫规模：</span>
+        ${[1, 2, 3].map(lv => {
+          const curEsc = plagueState.escalationActive ? plagueState.escalationLevel : (plagueState.pendingEscalationLevel || plagueState.escalationLevel);
+          const isCur = plagueState.inWorld && plagueState.valid && curEsc === lv;
+          const lbl = lv === 3 ? '3 级 · 最高满级' : `${lv} 级`;
+          return `<button class="chip-btn ${isCur ? 'active' : ''}" data-setesc="${lv}">${isCur ? '✓ ' : ''}${lbl}</button>`;
+        }).join('')}
+        <button class="chip-btn" data-setinf="0" title="仅将献祭强化归零">重置献祭(0级)</button>
+      </div>
+      <div class="ci-form-row" style="flex-wrap:wrap;gap:6px;margin-top:2px">
+        <span style="font-family:var(--font-serif);font-size:12px;color:var(--ivory-dim);min-width:112px">全局瘟疫等级：</span>
+        ${[0, 1, 10, 20, 30].map(glv => {
+          const isCur = plagueState.inWorld && plagueState.valid && plagueState.globalPlagueLevel === glv;
+          return `<button class="chip-btn ${isCur ? 'active' : ''}" data-setgplague="${glv}">${isCur ? '✓ ' : ''}Lv.${glv}</button>`;
+        }).join('')}
+        <input type="number" id="plagueGlobalInput" min="0" max="60" value="${plagueState.globalPlagueLevel || 0}" style="width:54px;height:26px;background:#070b0e;color:var(--brass-hi);border:1px solid var(--brass-line);padding:0 6px;font-size:12px;border-radius:3px" title="自定义全局瘟疫等级 (0~60)">
+        <button class="chip-btn active" id="btnApplyPlagueGlobal">应用</button>
+      </div>
+    </div>
+
+    <div class="ci-control-card">
+      <div class="ci-head">
+        <div class="ci-title">职业洞察 · 手动直领工坊</div>
+        <div class="ci-target-pill">◆ 目标：${escapeHtml(targetLabel)}</div>
+      </div>
+      <div style="font-size:12px;color:var(--ivory-dim);line-height:1.6">
+        已移除 F6 战斗倍率修改，改为直接向指定职业（或当前手持武器职业）发放洞察值。单职业游戏上限为 <b style="color:var(--brass-hi)">60,000</b>，安全防溢出，圣城与野外均可即时生效。
+      </div>
+      <div class="ci-form-row">
+        <span style="font-family:var(--font-serif);font-size:12.5px;color:var(--ivory-dim)">输入洞察值：</span>
+        <input class="ci-big-input" id="ciAmountInput" type="number" min="1" max="60000" value="${insightGrantAmount}">
+        <button class="btn btn-primary" id="btnCiGrantOne" style="height:34px;padding:0 16px;flex:0 0 auto">一键获取洞察</button>
+        <button class="btn btn-secondary" id="btnCiGrantAll" style="height:34px;padding:0 14px;flex:0 0 auto" title="给全部 24 个职业各自加上输入的数值">全部 24 职业一键获取</button>
+        ${selectedInsightClass > 0 ? `<button class="chip-btn" id="btnCiResetCur">切回当前装备职业</button>` : ''}
+      </div>
+      <div class="ci-preset-row">
+        <span style="font-size:11px;color:var(--stone)">快捷数值：</span>
+        ${[500, 1000, 2500, 5000, 10000, 20000, 60000].map(v =>
+          `<button class="lvl-chip ${insightGrantAmount === v ? 'active' : ''}" data-cipreset="${v}">${v === 60000 ? '60000 (满额)' : '+' + v}</button>`
+        ).join('')}
+      </div>
+    </div>
+
+    <div class="sub-panel" style="border:1px solid var(--brass-line)">
+      <div class="sub-panel-top" style="margin-bottom:8px">
+        <span style="font-family:var(--font-serif);font-size:12.5px;color:var(--brass-hi)">点击下方任意职业选中为赐予目标（实时显示当前可用洞察值）</span>
+        <button class="chip-btn" id="btnCiRefresh">刷新实时数值</button>
+      </div>
+      <div class="faction-grid">`;
+
+  for (const f of FACTIONS) {
+    html += `<div class="faction-col fc-${f.id}">
+      <div class="faction-banner" style="cursor:default">
+        ${FACTION_SVGS[f.id] || ''}
+        <span class="faction-name">${f.name}</span>
+      </div>
+      <div class="cls-list">`;
+    for (const c of f.classes) {
+      const pts = (classInsightState.points && classInsightState.points[String(c.id)]) || 0;
+      const isCur = curCid === c.id;
+      const isSel = selectedInsightClass === c.id;
+      html += `<button class="cls-btn${isSel ? ' active' : ''}${isCur ? ' is-current' : ''}" data-cisel="${c.id}" title="点击选中「${c.name}」">
+        <span class="cls-left"><span class="cls-gem"></span><span>${c.name}</span>${isCur ? '<span class="ci-cur-tag">当前</span>' : ''}</span>
+        <span class="ci-pts-num">${pts}</span>
+      </button>`;
+    }
+    html += `</div></div>`;
+  }
+  html += `</div></div></div>`;
+  box.innerHTML = html;
+
+  box.querySelectorAll('[data-setdiff]').forEach(b => {
+    b.addEventListener('click', () => setRealmDifficulty(Number(b.dataset.setdiff)));
+  });
+  box.querySelectorAll('[data-setesc]').forEach(b => {
+    b.addEventListener('click', () => {
+      const lv = Number(b.dataset.setesc);
+      setPlagueLevelNow({ escalationLevel: lv, infectionLevel: lv });
+    });
+  });
+  box.querySelectorAll('[data-setinf]').forEach(b => {
+    b.addEventListener('click', () => setPlagueLevelNow({ infectionLevel: Number(b.dataset.setinf) }));
+  });
+  box.querySelectorAll('[data-setgplague]').forEach(b => {
+    b.addEventListener('click', () => setPlagueLevelNow({ globalPlagueLevel: Number(b.dataset.setgplague) }));
+  });
+  const btnGp = document.getElementById('btnApplyPlagueGlobal');
+  const inpGp = document.getElementById('plagueGlobalInput');
+  if (btnGp && inpGp) {
+    const applyGp = () => {
+      const v = Math.max(0, Math.min(60, parseInt(inpGp.value, 10) || 0));
+      setPlagueLevelNow({ globalPlagueLevel: v });
+    };
+    btnGp.addEventListener('click', applyGp);
+    inpGp.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyGp(); });
+  }
+  const inp = document.getElementById('ciAmountInput');
+  inp.addEventListener('input', () => {
+    const v = parseInt(inp.value, 10);
+    if (!isNaN(v) && v > 0) insightGrantAmount = Math.min(60000, v);
+  });
+  box.querySelectorAll('[data-cipreset]').forEach(b => {
+    b.addEventListener('click', () => {
+      insightGrantAmount = Number(b.dataset.cipreset);
+      inp.value = insightGrantAmount;
+      box.querySelectorAll('[data-cipreset]').forEach(x => x.classList.toggle('active', Number(x.dataset.cipreset) === insightGrantAmount));
+    });
+  });
+  document.getElementById('btnCiGrantOne').addEventListener('click', () => {
+    const v = parseInt(inp.value, 10) || 0;
+    if (v <= 0) { showToast('请输入大于 0 的洞察值', true); return; }
+    insightGrantAmount = Math.min(60000, v);
+    grantClassInsight(selectedInsightClass, insightGrantAmount);
+  });
+  document.getElementById('btnCiGrantAll').addEventListener('click', () => {
+    const v = parseInt(inp.value, 10) || 0;
+    if (v <= 0) { showToast('请输入大于 0 的洞察值', true); return; }
+    insightGrantAmount = Math.min(60000, v);
+    grantClassInsight(-1, insightGrantAmount);
+  });
+  const btnReset = document.getElementById('btnCiResetCur');
+  if (btnReset) btnReset.addEventListener('click', () => { selectedInsightClass = 0; renderCenter(); });
+  document.getElementById('btnCiRefresh').addEventListener('click', () => { fetchClassInsightState(); showToast('已刷新各职业实时洞察值'); });
+  box.querySelectorAll('[data-cisel]').forEach(b => {
+    b.addEventListener('click', () => {
+      const cid = Number(b.dataset.cisel);
+      selectedInsightClass = (selectedInsightClass === cid) ? 0 : cid;
+      renderCenter();
+    });
+  });
+}
+
+function formatMultLabel(m) {
+  const v = Number(m) || 1;
+  return Number.isInteger(v) ? `${v}x` : `${Math.round(v * 100) / 100}x`;
+}
+
+function renderBossInspector(b) {
+  selectedBoss = b;
+  const ins = document.getElementById('inspector');
+  if (!b) return;
+  const rar = b.isBoss ? 3 : 1;
+  const etLabel = b.enemyTypeName || (b.isBoss ? 'Boss' : 'Enemy');
+  const hpMult = Number(bossListState.bossHpMultiplier || 1);
+  const enemyHpMult = Number(bossListState.enemyHpMultiplier || 1);
+  const activeMult = b.isBoss ? hpMult : enemyHpMult;
+  const summonedList = bossListState.summoned || [];
+  let html = `<div class="tooltip-card rar-${rar}">
+    <div>
+      <div class="det-name r${rar}">${escapeHtml(b.name || b.id)}</div>
+      ${b.enName && b.enName !== b.name ? `<div style="font-size:11.5px;color:var(--stone);margin-top:2px">${escapeHtml(b.enName)}</div>` : ''}
+      <div class="det-subtitle">${b.isBoss ? '首领 Boss' : '普通 / 精英敌人'} ｜ ${escapeHtml(etLabel)}</div>
+    </div>
+    <div class="det-badges">
+      ${b.isBoss ? `<span class="badge gold">首领 Boss</span>` : `<span class="badge">敌人</span>`}
+      <span class="badge">最高 Lv.60</span>
+      <span class="badge${activeMult !== 1 ? ' gold' : ''}">${b.isBoss ? 'Boss 血量' : '普通敌人血量'} ${formatMultLabel(activeMult)}</span>
+    </div>
+    <div class="wicked-hr"></div>
+    <div class="det-desc">点击下方按钮将在你当前角色身边 2~3 米可用地面直接召唤该目标，并自动进入战斗状态（击败可正常获得经验与掉落）。打不过时可随时一键安全消除已召唤实体，不影响主线与存档。</div>
+    <div class="det-id">${escapeHtml(b.path || b.id)} · Spawner ${b.spawnerGuid}</div>
+  </div>
+  <div class="panel-card">
+    <div class="panel-title"><span>召唤参数配置</span><span style="font-size:11px;color:var(--stone);font-weight:400">支持 Lv.1 ~ Lv.60</span></div>
+    <div>
+      <div style="font-size:11.5px;color:var(--ivory-dim);margin-bottom:4px">目标等级（危险等级 <strong id="insBossLvlHead" style="color:var(--brass-hi)">Lv.${bossSummonLevel}</strong>）</div>
+      <div class="lvl-chips">
+        <button class="lvl-chip ${bossSummonLevel===15?'active':''}" data-blvl="15">Lv.15</button>
+        <button class="lvl-chip ${bossSummonLevel===21?'active':''}" data-blvl="21">Lv.21 · 终局</button>
+        <button class="lvl-chip ${bossSummonLevel===30?'active':''}" data-blvl="30">Lv.30 · 满级</button>
+        <button class="lvl-chip ${bossSummonLevel===45?'active':''}" data-blvl="45">Lv.45 · 极难</button>
+        <button class="lvl-chip ${bossSummonLevel===60?'active':''}" data-blvl="60">Lv.60 · 极限</button>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="bossLvlSlider" min="1" max="60" value="${bossSummonLevel}">
+        <span class="lvl-val" id="bossLvlVal">Lv.${bossSummonLevel} / 60</span>
+      </div>
+      <div class="lvl-hint ${bossSummonLevel > 30 ? 'warn' : 'ok'}" id="bossLvlHint">
+        ${bossSummonLevel > 30 ? '⚡ 已突破 PTR 30 级上限！超高等级 Boss 伤害与血量极高，如遇不敌可随时点下方安全消除。' : '✓ 常规挑战等级范围（Lv.1 ~ Lv.30）'}
+      </div>
+    </div>
+    <div class="row">
+      <span style="color:var(--ivory-dim);font-size:12px">召唤数量</span>
+      ${[1, 2, 3].map(n => `<button class="chip-btn ${bossSummonCount===n?'active':''}" data-bcnt="${n}">×${n}</button>`).join('')}
+    </div>
+    <button class="btn-primary" id="btnSummonBossIns" style="margin-top:4px">⚔️ 立即在身边召唤（Lv.${bossSummonLevel} ×${bossSummonCount}）</button>
+  </div>
+  <div class="panel-card">
+    <div class="panel-title">
+      <span>防坏档安全管理</span>
+      <span style="font-size:11px;color:${summonedList.length > 0 ? '#e39a8c' : 'var(--stone)'};font-weight:600">当前存活 ${summonedList.length} 只</span>
+    </div>
+    <div style="font-size:11.5px;color:var(--ivory-dim);line-height:1.5">
+      仅销毁通过本修改器召唤出的实体并同步清理 Boss 血条与模型，绝不误删主线/地图原版 Boss。
+    </div>
+    ${summonedList.length > 0 ? `<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto">
+      ${summonedList.map(s => `<div class="slot-box" style="padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px">
+        <span style="font-size:12px;color:var(--ivory);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.name)} <strong style="color:var(--brass-hi)">Lv.${s.level}</strong></span>
+        <button class="rm-btn" data-rmboss="${escapeHtml(s.entity)}">消除</button>
+      </div>`).join('')}
+    </div>` : ''}
+    <button class="btn-secondary" id="btnClearBossIns" style="border-color:rgba(196,82,66,.55);color:#f0b5ab;background:rgba(125,38,28,.22)">🧹 一键消除全部已召唤 Boss (${summonedList.length})</button>
+  </div>`;
+  ins.innerHTML = html;
+
+  const syncBossLvl = (nv) => {
+    bossSummonLevel = Math.max(1, Math.min(60, nv));
+    const sl = document.getElementById('bossLvlSlider');
+    const vl = document.getElementById('bossLvlVal');
+    const hd = document.getElementById('insBossLvlHead');
+    const hn = document.getElementById('bossLvlHint');
+    const bt = document.getElementById('btnSummonBossIns');
+    if (sl) sl.value = bossSummonLevel;
+    if (vl) vl.textContent = `Lv.${bossSummonLevel} / 60`;
+    if (hd) hd.textContent = `Lv.${bossSummonLevel}`;
+    if (hn) {
+      hn.className = 'lvl-hint ' + (bossSummonLevel > 30 ? 'warn' : 'ok');
+      hn.textContent = bossSummonLevel > 30
+        ? '⚡ 已突破 PTR 30 级上限！超高等级 Boss 伤害与血量极高，如遇不敌可随时点下方安全消除。'
+        : '✓ 常规挑战等级范围（Lv.1 ~ Lv.30）';
+    }
+    if (bt) bt.textContent = `⚔️ 立即在身边召唤（Lv.${bossSummonLevel} ×${bossSummonCount}）`;
+    ins.querySelectorAll('[data-blvl]').forEach(c => c.classList.toggle('active', Number(c.dataset.blvl) === bossSummonLevel));
+    const topSl = document.getElementById('topBossLvl');
+    if (topSl) topSl.textContent = `Lv.${bossSummonLevel}`;
+    document.querySelectorAll('[data-toplvl]').forEach(c => c.classList.toggle('active', Number(c.dataset.toplvl) === bossSummonLevel));
+  };
+  const sl = document.getElementById('bossLvlSlider');
+  if (sl) sl.addEventListener('input', () => syncBossLvl(Number(sl.value)));
+  ins.querySelectorAll('[data-blvl]').forEach(c => c.addEventListener('click', () => syncBossLvl(Number(c.dataset.blvl))));
+  ins.querySelectorAll('[data-bcnt]').forEach(c => c.addEventListener('click', () => {
+    bossSummonCount = Number(c.dataset.bcnt);
+    renderBossInspector(b);
+  }));
+  document.getElementById('btnSummonBossIns').addEventListener('click', () => {
+    summonBossNow(b.spawnerGuid, bossSummonLevel, bossSummonCount);
+  });
+  ins.querySelectorAll('[data-rmboss]').forEach(btn => {
+    btn.addEventListener('click', () => clearSummonedBossesNow(btn.dataset.rmboss));
+  });
+  document.getElementById('btnClearBossIns').addEventListener('click', () => clearSummonedBossesNow(''));
+}
+
+function renderBossSummonPanel(box) {
+  const host = document.getElementById('subPanelHost');
+  const allNpcs = bossListState.npcs || [];
+  const bossTotal = allNpcs.filter(x => x.isBoss).length;
+  const hpMult = Number(bossListState.bossHpMultiplier || 1);
+  const enemyHpMult = Number(bossListState.enemyHpMultiplier || 1);
+  const summonedCnt = bossListState.summonedCount || (bossListState.summoned || []).length || 0;
+  const filtered = allNpcs.filter(b => {
+    if (bossOnlyFilter && !b.isBoss) return false;
+    if (searchTerm) {
+      const hay = ((b.name || '') + ' ' + (b.enName || '') + ' ' + (b.id || '') + ' ' + (b.path || '') + ' ' + (b.enemyTypeName || '')).toLowerCase();
+      if (!hay.includes(searchTerm)) return false;
+    }
+    return true;
+  });
+
+  const hpPresets = [
+    { v: 0.2, l: '0.2x' },
+    { v: 0.5, l: '0.5x' },
+    { v: 1,   l: '1x 原版' },
+    { v: 2,   l: '2x' },
+    { v: 5,   l: '5x' },
+    { v: 10,  l: '10x' },
+    { v: 20,  l: '20x' }
+  ];
+
+  host.innerHTML = `<div class="sub-panel" style="gap:8px">
+    <div class="sub-panel-top">
+      <div class="pill-row">
+        <button class="pill ${bossOnlyFilter ? 'active' : ''}" id="bfBossOnly">★ 首领 Boss (${bossTotal})</button>
+        <button class="pill ${!bossOnlyFilter ? 'active' : ''}" id="bfAllNpc">全部可召唤敌人 (${allNpcs.length})</button>
+        <span style="font-size:11.5px;color:var(--brass-hi)">等级：<strong id="topBossLvl">Lv.${bossSummonLevel}</strong></span>
+        ${[15, 21, 30, 45, 60].map(lv => `<button class="chip-btn ${bossSummonLevel===lv?'active':''}" data-toplvl="${lv}">Lv.${lv}</button>`).join('')}
+      </div>
+      <div class="row" style="gap:6px">
+        <button class="chip-btn" id="btnClearBossTop" style="border-color:rgba(196,82,66,.65);color:#f3b5aa;background:rgba(130,36,26,.28)" title="打不过时安全销毁所有通过本修改器召唤出的 Boss，防止卡死或坏档">🧹 消除召唤 Boss (${summonedCnt})</button>
+        <button class="chip-btn" id="btnRefreshBosses">刷新</button>
+      </div>
+    </div>
+    <div class="sub-panel-top" style="padding-top:6px;border-top:1px solid rgba(186,154,100,.14)">
+      <div class="pill-row" style="gap:5px">
+        <span style="font-size:11.5px;color:var(--ivory-dim)">🩸 Boss 血量倍率：<strong style="color:${hpMult !== 1 ? 'var(--brass-hi)' : 'var(--ivory)'}">${formatMultLabel(hpMult)}</strong></span>
+        ${hpPresets.map(p => `<button class="chip-btn ${Math.abs(hpMult - p.v) < 0.01 ? 'active' : ''}" data-hpmult="${p.v}">${p.l}</button>`).join('')}
+        <input type="number" id="customHpMultInput" min="0.1" max="100" step="0.1" value="${Math.round(hpMult * 100) / 100}" style="width:62px;height:24px;background:#070b0e;color:var(--brass-hi);border:1px solid var(--brass-line);padding:0 6px;font-size:12px;border-radius:3px" title="自定义 Boss 血量倍率 (0.1 ~ 100)">
+        <button class="chip-btn active" id="btnApplyHpMult">应用</button>
+      </div>
+      <span style="font-size:11px;color:var(--stone)">仅作用于 Boss（含野外/瘟疫/召唤），不与下方普通敌人叠加</span>
+    </div>
+    <div class="sub-panel-top" style="padding-top:6px;border-top:1px solid rgba(186,154,100,.14)">
+      <div class="pill-row" style="gap:5px">
+        <span style="font-size:11.5px;color:var(--ivory-dim)">💀 全游戏普通敌人血量倍率：<strong style="color:${enemyHpMult !== 1 ? 'var(--brass-hi)' : 'var(--ivory)'}">${formatMultLabel(enemyHpMult)}</strong></span>
+        ${hpPresets.map(p => `<button class="chip-btn ${Math.abs(enemyHpMult - p.v) < 0.01 ? 'active' : ''}" data-enemyhpmult="${p.v}">${p.l}</button>`).join('')}
+        <input type="number" id="customEnemyHpMultInput" min="0.1" max="100" step="0.1" value="${Math.round(enemyHpMult * 100) / 100}" style="width:62px;height:24px;background:#070b0e;color:var(--brass-hi);border:1px solid var(--brass-line);padding:0 6px;font-size:12px;border-radius:3px" title="自定义全游戏非 Boss 敌人血量倍率 (0.1 ~ 100)">
+        <button class="chip-btn active" id="btnApplyEnemyHpMult">应用</button>
+      </div>
+      <span style="font-size:11px;color:var(--stone)">独立作用于全游戏非 Boss 敌人（小怪/精英/巨人），与 Boss 分开计算不叠加</span>
+    </div>
+  </div>`;
+
+  document.getElementById('bfBossOnly').addEventListener('click', () => { bossOnlyFilter = true; renderCenter(); });
+  document.getElementById('bfAllNpc').addEventListener('click', () => { bossOnlyFilter = false; renderCenter(); });
+  document.getElementById('btnRefreshBosses').addEventListener('click', () => fetchBossListState(true));
+  document.getElementById('btnClearBossTop').addEventListener('click', () => clearSummonedBossesNow(''));
+  host.querySelectorAll('[data-toplvl]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      bossSummonLevel = Number(btn.dataset.toplvl);
+      renderCenter();
+      if (selectedBoss) renderBossInspector(selectedBoss);
+    });
+  });
+  host.querySelectorAll('[data-hpmult]').forEach(btn => {
+    btn.addEventListener('click', () => setBossHpMultiplierNow(Number(btn.dataset.hpmult)));
+  });
+  const applyCustomMult = () => {
+    const inp = document.getElementById('customHpMultInput');
+    if (inp) setBossHpMultiplierNow(parseFloat(inp.value));
+  };
+  document.getElementById('btnApplyHpMult').addEventListener('click', applyCustomMult);
+  document.getElementById('customHpMultInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyCustomMult();
+  });
+  host.querySelectorAll('[data-enemyhpmult]').forEach(btn => {
+    btn.addEventListener('click', () => setEnemyHpMultiplierNow(Number(btn.dataset.enemyhpmult)));
+  });
+  const applyCustomEnemyMult = () => {
+    const inp = document.getElementById('customEnemyHpMultInput');
+    if (inp) setEnemyHpMultiplierNow(parseFloat(inp.value));
+  };
+  document.getElementById('btnApplyEnemyHpMult').addEventListener('click', applyCustomEnemyMult);
+  document.getElementById('customEnemyHpMultInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyCustomEnemyMult();
+  });
+
+  document.getElementById('resultCount').textContent = `${filtered.length} 个目标`;
+  box.className = 'item-list';
+
+  if (!bossListState.inWorld && allNpcs.length === 0) {
+    box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--stone);padding:52px;font-family:var(--font-serif);line-height:1.9">
+      请先进入游戏世界（加载国度完成后）<br>系统将自动读取当前世界全部可召唤 Boss 与首领列表 ⚔️
+    </div>`;
+    return;
+  }
+  if (filtered.length === 0) {
+    box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--stone);padding:44px;font-family:var(--font-serif)">未找到匹配的 Boss 或敌人（可切换“全部可召唤敌人”或清空搜索词）</div>`;
+    return;
+  }
+
+  let html = '';
+  for (const b of filtered.slice(0, renderLimit)) {
+    const sel = selectedBoss && selectedBoss.spawnerGuid === b.spawnerGuid ? ' selected' : '';
+    const tag = b.enemyTypeName || (b.isBoss ? 'Boss' : 'Enemy');
+    const enSub = (b.enName && b.enName !== b.name) ? (b.enName + ' · ') : '';
+    html += `<div class="item-card${b.isBoss ? ' uniq' : ''}${sel}" data-spguid="${b.spawnerGuid}">
+      <div class="ic-top">
+        <div class="ic-name">${escapeHtml(b.name || b.id)}</div>
+        <span class="ic-tag${b.isBoss ? ' uniq' : ''}">${escapeHtml(tag)}</span>
+      </div>
+      <div class="ic-sub">${escapeHtml(enSub + b.id)}</div>
+      <div class="row" style="margin-top:6px;justify-content:space-between">
+        <span style="font-size:11px;color:var(--stone)">Lv.${bossSummonLevel} · 身边空地生成</span>
+        <button class="chip-btn active" data-quickboss="${b.spawnerGuid}" style="padding:3px 10px;font-size:11.5px">⚔️ 召唤</button>
+      </div>
+    </div>`;
+  }
+  if (filtered.length > renderLimit) {
+    html += `<div class="load-more-wrap"><button class="iron-btn" id="btnMoreBoss">展开更多敌人 (剩余 ${filtered.length - renderLimit} 个)</button></div>`;
+  }
+  box.innerHTML = html;
+
+  box.querySelectorAll('[data-spguid]').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-quickboss]')) return;
+      const found = allNpcs.find(x => x.spawnerGuid === card.dataset.spguid);
+      if (found) {
+        renderBossInspector(found);
+        box.querySelectorAll('.item-card.selected').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+      }
+    });
+  });
+  box.querySelectorAll('[data-quickboss]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const found = allNpcs.find(x => x.spawnerGuid === btn.dataset.quickboss);
+      if (found) renderBossInspector(found);
+      summonBossNow(btn.dataset.quickboss, bossSummonLevel, bossSummonCount);
+    });
+  });
+  const bmb = document.getElementById('btnMoreBoss');
+  if (bmb) bmb.addEventListener('click', () => { renderLimit += 140; renderCenter(); });
+}
+
+const EQUIP_SLOT_LABELS = {
+  9: '主手 1', 10: '主手 2', 11: '主手 3',
+  5: '副手 1', 6: '副手 2', 7: '副手 3',
+  0: '头盔', 1: '胸甲', 2: '护腿', 3: '手套',
+  12: '戒指 1', 13: '戒指 2', 14: '戒指 3'
+};
+const EQUIP_SLOT_ORDER = [9, 10, 11, 5, 6, 7, 0, 1, 2, 3, 12, 13, 14];
+const RARITY_NAMES = { 0: '普通·白', 1: '魔法·蓝', 2: '染疫·紫', 3: '传奇·金' };
+
+function resolveItemName(guid) {
+  const it = itemByGuid.get(String(guid));
+  return it ? it.name : ('物品 ' + guid);
+}
+function resolveEnchText(guid) {
+  const e = enchantByGuid.get(String(guid));
+  return e ? getEnchantLabel(e) : ('铭文 ' + guid);
+}
+const TRAIT_CAT_LABELS = { 1: '进攻', 2: '防御', 3: '升华', 4: '辅助' };
+function resolveTraitInfo(guid) {
+  const t = buildsState.classTraits && buildsState.classTraits[String(guid)];
+  return t ? { name: cleanText(t.name) || ('特质 ' + guid), desc: cleanText(t.desc), cat: t.cat || 0 } : { name: '特质 ' + guid, desc: '', cat: 0 };
+}
+function resolveCoreInfo(guid) {
+  const c = buildsState.cerimCores && buildsState.cerimCores[String(guid)];
+  return c ? { name: cleanText(c.name) || ('核心 ' + guid), desc: cleanText(c.desc), cost: c.cost || 1 } : { name: '塞利姆核心 ' + guid, desc: '', cost: 1 };
+}
+
+function getSelectedBuildObject() {
+  if (!selectedBuildRef) return null;
+  if (selectedBuildRef.kind === 'live') return buildsState.live;
+  if (selectedBuildRef.kind === 'custom') return (buildsState.custom || []).find(x => x.id === selectedBuildRef.id) || null;
+  if (selectedBuildRef.kind === 'preset') return (buildsState.presets || []).find(x => x.id === selectedBuildRef.id) || null;
+  return null;
+}
+
+async function fetchBuildsState(notify = false) {
+  try {
+    const r = await fetch(API + '/api/builds');
+    const d = await r.json();
+    if (d && d.ok) {
+      const prevSig = `${(buildsState.custom||[]).length}|${(buildsState.presets||[]).length}|${buildsState.inWorld}|${buildsState.live ? (buildsState.live.equipment||[]).length : -1}`;
+      buildsState = d;
+      const nextSig = `${(d.custom||[]).length}|${(d.presets||[]).length}|${d.inWorld}|${d.live ? (d.live.equipment||[]).length : -1}`;
+      if (prevSig !== nextSig) renderSidebar();
+      if (activeCat === 'build_loadouts') {
+        renderCenter();
+        const curObj = getSelectedBuildObject();
+        if (curObj) renderBuildInspector(curObj, selectedBuildRef.kind);
+        else if ((d.presets || []).length > 0 && !selectedBuildRef) {
+          selectedBuildRef = { kind: 'preset', id: d.presets[0].id };
+          renderBuildInspector(d.presets[0], 'preset');
+        }
+      }
+      if (notify) showToast(`已同步 ${(d.custom||[]).length} 套自建 BD 与 ${(d.presets||[]).length} 套终局预设`);
+    }
+  } catch {
+    if (notify) showToast('读取 BD 配装库失败：请确认游戏正在运行', true);
+  }
+}
+
+async function captureCurrentBuildNow() {
+  const nameInp = document.getElementById('bdNameInput');
+  const descInp = document.getElementById('bdDescInput');
+  const nm = (nameInp ? nameInp.value : bdCaptureName).trim() || `我的配装 #${(buildsState.custom || []).length + 1}`;
+  const ds = (descInp ? descInp.value : bdCaptureDesc).trim();
+  try {
+    const r = await fetch(API + '/api/builds/capture', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nm, desc: ds, tags: '自建快照' })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已保存 BD' : '保存失败'), !d.ok);
+    if (d.ok) {
+      bdCaptureName = '';
+      bdCaptureDesc = '';
+      if (d.build && d.build.id) selectedBuildRef = { kind: 'custom', id: d.build.id };
+      await fetchBuildsState(false);
+    }
+  } catch {
+    showToast('保存当前 BD 失败：请确认已进入游戏世界', true);
+  }
+}
+
+async function applyBuildNow(id, displayName) {
+  if (bdApplyBusy) { showToast('正在执行换装，请稍候...'); return; }
+  bdApplyBusy = true;
+  try {
+    const r = await fetch(API + '/api/builds/apply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? `已换装「${displayName}」` : '换装失败'), !d.ok);
+    if (d.ok) setTimeout(() => fetchBuildsState(false), 200);
+  } catch {
+    showToast('一键换装失败：请确认已进入游戏世界', true);
+  } finally {
+    bdApplyBusy = false;
+  }
+}
+
+async function renameBuildNow(id, name, desc, tags) {
+  try {
+    const r = await fetch(API + '/api/builds/rename', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, desc, tags })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已更新' : '更新失败'), !d.ok);
+    if (d.ok) await fetchBuildsState(false);
+  } catch {
+    showToast('更新 BD 失败', true);
+  }
+}
+
+async function deleteBuildNow(id) {
+  try {
+    const r = await fetch(API + '/api/builds/delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已删除' : '删除失败'), !d.ok);
+    if (d.ok) {
+      if (selectedBuildRef && selectedBuildRef.id === id) selectedBuildRef = null;
+      await fetchBuildsState(false);
+    }
+  } catch {
+    showToast('删除 BD 失败', true);
+  }
+}
+
+async function duplicateBuildNow(id, newName) {
+  try {
+    const r = await fetch(API + '/api/builds/duplicate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name: newName || '' })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已复制到我的 BD 库' : '复制失败'), !d.ok);
+    if (d.ok) {
+      if (d.id) selectedBuildRef = { kind: 'custom', id: d.id };
+      await fetchBuildsState(false);
+    }
+  } catch {
+    showToast('复制 BD 失败', true);
+  }
+}
+
+function summarizeBuildCompact(b) {
+  if (!b) return '未读取到角色装备';
+  const eq = b.equipment || [];
+  const mainW = eq.find(x => x.slot === 9 + (b.activeRightHand || 0)) || eq.find(x => x.slot >= 9 && x.slot <= 11);
+  const armorCnt = eq.filter(x => x.slot >= 0 && x.slot <= 3).length;
+  const ringCnt = eq.filter(x => x.slot >= 12 && x.slot <= 14).length;
+  const uCnt = (b.utilityRunes || []).filter(g => g && String(g) !== '0').length;
+  const tCnt = (b.classTraits || []).filter(g => g && String(g) !== '0').length;
+  const cCnt = (b.cerimCores || []).filter(g => g && String(g) !== '0').length;
+  const wName = mainW ? resolveItemName(mainW.guid) + (mainW.level > 0 ? ` Lv.${mainW.level}` : '') : '未持武器';
+  return `${wName} · 防具${armorCnt}/4 · 戒${ringCnt}/3 · 实用符文${uCnt} · 特质${tCnt} · 核心${cCnt}`;
+}
+
+function renderBuildInspector(b, kind) {
+  const ins = document.getElementById('inspector');
+  if (!b) return;
+  const isLive = (kind === 'live');
+  const isPreset = (kind === 'preset' || b.isPreset);
+  const eqList = [...(b.equipment || [])].sort((a, c) => EQUIP_SLOT_ORDER.indexOf(a.slot) - EQUIP_SLOT_ORDER.indexOf(c.slot));
+  const uRunes = (b.utilityRunes || []).filter(g => g && String(g) !== '0');
+  const traits = (b.classTraits || []).filter(g => g && String(g) !== '0');
+  const cores = (b.cerimCores || []).filter(g => g && String(g) !== '0');
+  const totalCoreCost = cores.reduce((acc, g) => acc + (resolveCoreInfo(g).cost || 1), 0);
+  const tagsArr = (b.tags || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+
+  let html = `<div class="tooltip-card rar-${isPreset ? 3 : (isLive ? 1 : 2)}">
+    <div>
+      <div class="det-name r${isPreset ? 3 : (isLive ? 1 : 2)}">${escapeHtml(isLive ? '当前角色实时穿戴快照' : b.name)}</div>
+      <div class="det-subtitle">${isLive ? '实时同步自当前活跃角色' : (isPreset ? 'AI 脑测配装参考 · 并非版本最强 · 建议先备份存档且仅在单人国度使用' : '自定义本地保存 BD（WickedBuilds.json）')}</div>
+    </div>
+    <div class="det-badges">
+      <span class="badge${isPreset ? ' gold' : ''}">装备 ${eqList.length} 件</span>
+      <span class="badge">实用符文 ${uRunes.length}</span>
+      <span class="badge">人物特质 ${traits.length}/6</span>
+      <span class="badge">塞利姆核心 ${cores.length}/6 · 容量 ${totalCoreCost}/10</span>
+      ${tagsArr.map(t => `<span class="badge cls">${escapeHtml(t)}</span>`).join('')}
+    </div>
+    ${b.desc ? `<div class="wicked-hr"></div><div class="det-desc">${escapeHtml(b.desc)}</div>` : ''}
+    <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+      ${!isLive ? `<button class="btn-primary" id="btnInsApplyBd" style="height:36px;font-size:13px">⚡ 一键全套换装（智能复用背包同件，旧装安全回包）</button>` : ''}
+      <div class="row" style="gap:6px">
+        ${isPreset ? `<button class="btn-secondary" id="btnInsDupBd" style="flex:1">📋 复制到我的 BD 库</button>` : ''}
+        ${!isLive && !isPreset ? `<button class="btn-secondary" id="btnInsEditBd" style="flex:1">✏️ 修改名称 / 备注</button>
+          <button class="btn-secondary" id="btnInsDelBd" style="border-color:rgba(196,82,66,.55);color:#f0b5ab;background:rgba(125,38,28,.22)">🗑 删除</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+
+  // Equipment breakdown
+  html += `<div class="panel-card">
+    <div class="panel-title"><span>装备明细（武器 / 防具 / 戒指）</span><span style="font-size:11px;color:var(--stone);font-weight:400">${eqList.length} 件</span></div>
+    <div style="display:flex;flex-direction:column;gap:6px">`;
+  if (eqList.length === 0) {
+    html += `<div style="font-size:12px;color:var(--stone);padding:8px 0">当前未穿戴任何装备</div>`;
+  } else {
+    for (const eq of eqList) {
+      const catIt = itemByGuid.get(String(eq.guid));
+      const rar = catIt && catIt.uniq ? 3 : (eq.rarity || 0);
+      const slotLbl = EQUIP_SLOT_LABELS[eq.slot] || ('槽位 ' + eq.slot);
+      const traitTxt = (eq.traitGuid && String(eq.traitGuid) !== '0') ? resolveEnchText(eq.traitGuid) : '';
+      const validGems = (eq.gems || []).filter(g => g && String(g) !== '0');
+      const wRunes = (eq.weaponRunes || []).filter(g => g && String(g) !== '0');
+      const enchs = eq.enchantments || [];
+      html += `<div class="slot-box" style="padding:7px 9px">
+        <div class="slot-head" style="margin-bottom:3px">
+          <span style="font-weight:700" class="r${rar}">[${slotLbl}] ${escapeHtml(resolveItemName(eq.guid))}</span>
+          <span style="font-size:11px;color:var(--brass-hi)">${eq.level > 0 ? 'Lv.' + eq.level : ''} · ${RARITY_NAMES[rar] || ''}</span>
+        </div>`;
+      if (traitTxt) {
+        html += `<div style="font-size:11px;color:#8cc8e8;margin-bottom:2px">◈ 特质：${escapeHtml(traitTxt)}</div>`;
+      }
+      if (eq.gemSlotCount > 0 || validGems.length > 0) {
+        const gNames = validGems.map(g => resolveItemName(g)).join(' + ');
+        html += `<div style="font-size:11px;color:#9ce4f7;margin-bottom:2px">✦ 宝石 (${validGems.length}/${eq.gemSlotCount || validGems.length}${eq.fusionLinks > 0 ? ` · ${eq.fusionLinks}组融合` : ''})：${escapeHtml(gNames || '空槽')}</div>`;
+        if (eq.fusionDesc) {
+          html += `<div style="font-size:11px;color:#e6c97a;margin-bottom:2px;padding-left:10px">↳ 融合效果：${escapeHtml(cleanText(eq.fusionDesc))}</div>`;
+        }
+      }
+      if (enchs.length > 0) {
+        html += `<div style="display:flex;flex-direction:column;gap:2px;margin-top:3px">`;
+        for (const en of enchs) {
+          const eObj = enchantByGuid.get(String(en.guid));
+          const isCurse = eObj && eObj.type === 2;
+          const stars = en.exalt > 0 ? (' ' + '★'.repeat(Math.min(3, en.exalt))) : '';
+          html += `<div style="font-size:11px;color:${isCurse ? '#e08b80' : '#d8ccb4'}">• ${escapeHtml(resolveEnchText(en.guid))} <span style="color:var(--brass-hi)">(${en.quality}%${stars})</span></div>`;
+        }
+        html += `</div>`;
+      }
+      if (wRunes.length > 0) {
+        const modeHint = eq.explicitWeaponRunes ? '（精选 6 槽覆盖装配）' : (eq.fillEmptyWeaponRunes ? '（保留原生 + 自动补满空槽至6槽）' : '');
+        html += `<div style="font-size:11px;color:#c9b4f0;margin-top:3px">⚡ 武器符文${modeHint}：${escapeHtml(wRunes.map(g => resolveItemName(g)).join(' / '))}</div>`;
+      }
+      html += `</div>`;
+    }
+  }
+  html += `</div></div>`;
+
+  // Utility / Cerim Runes
+  html += `<div class="panel-card">
+    <div class="panel-title"><span>实用 / 塞利姆符文</span><span style="font-size:11px;color:var(--stone);font-weight:400">${uRunes.length} 枚</span></div>
+    <div class="det-badges">
+      ${uRunes.length > 0 ? uRunes.map(g => `<span class="badge cls">⚡ ${escapeHtml(resolveItemName(g))}</span>`).join('') : '<span style="font-size:11.5px;color:var(--stone)">无已装配实用符文</span>'}
+    </div>
+  </div>`;
+
+  // Class Traits
+  html += `<div class="panel-card">
+    <div class="panel-title"><span>人物特质（Class Traits · 6 槽）</span><span style="font-size:11px;color:var(--stone);font-weight:400">${traits.length}/6</span></div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      ${traits.length > 0 ? traits.map(g => {
+        const ti = resolveTraitInfo(g);
+        const catLbl = TRAIT_CAT_LABELS[ti.cat] || '';
+        return `<div class="slot-box" style="padding:5px 8px">
+          <div style="font-size:12px;color:var(--brass-hi);font-weight:600">◆ ${catLbl ? `[${catLbl}] ` : ''}${escapeHtml(ti.name)}</div>
+          ${ti.desc ? `<div style="font-size:11px;color:var(--ivory-dim);margin-top:1px">${escapeHtml(ti.desc)}</div>` : ''}
+        </div>`;
+      }).join('') : '<span style="font-size:11.5px;color:var(--stone)">无已装配人物特质</span>'}
+    </div>
+  </div>`;
+
+  // Cerim Cores
+  html += `<div class="panel-card">
+    <div class="panel-title"><span>塞利姆核心（配置 #${(b.coreConfigIndex || 0) + 1} · 容量 ${totalCoreCost}/10）</span><span style="font-size:11px;color:var(--stone);font-weight:400">${cores.length}/6</span></div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      ${cores.length > 0 ? cores.map(g => {
+        const ci = resolveCoreInfo(g);
+        return `<div class="slot-box" style="padding:5px 8px">
+          <div style="font-size:12px;color:#9ce4f7;font-weight:600;display:flex;justify-content:space-between"><span>❖ ${escapeHtml(ci.name)}</span><span style="font-size:11px;color:var(--brass-hi)">容量 ${ci.cost}</span></div>
+          ${ci.desc ? `<div style="font-size:11px;color:var(--ivory-dim);margin-top:1px">${escapeHtml(ci.desc)}</div>` : ''}
+        </div>`;
+      }).join('') : '<span style="font-size:11.5px;color:var(--stone)">无已装配塞利姆核心</span>'}
+    </div>
+  </div>`;
+
+  ins.innerHTML = html;
+
+  const btnApply = document.getElementById('btnInsApplyBd');
+  if (btnApply) btnApply.addEventListener('click', () => applyBuildNow(b.id, b.name));
+  const btnDup = document.getElementById('btnInsDupBd');
+  if (btnDup) btnDup.addEventListener('click', () => duplicateBuildNow(b.id, b.name + ' (我的副本)'));
+  const btnDel = document.getElementById('btnInsDelBd');
+  if (btnDel) btnDel.addEventListener('click', () => {
+    if (confirm(`确定删除自定义 BD「${b.name}」吗？`)) deleteBuildNow(b.id);
+  });
+  const btnEdit = document.getElementById('btnInsEditBd');
+  if (btnEdit) btnEdit.addEventListener('click', () => {
+    const nn = prompt('输入新的 BD 名称：', b.name);
+    if (nn === null) return;
+    const nd = prompt('输入新的 BD 备注（可留空）：', b.desc || '');
+    if (nd === null) return;
+    renameBuildNow(b.id, nn.trim() || b.name, nd.trim(), b.tags || '自建快照');
+  });
+}
+
+function renderBuildsPanel(box) {
+  const host = document.getElementById('subPanelHost');
+  const customList = buildsState.custom || [];
+  const presetList = buildsState.presets || [];
+  const live = buildsState.live;
+
+  host.innerHTML = `<div class="sub-panel" style="gap:8px">
+    <div class="sub-panel-top">
+      <div class="pill-row">
+        <button class="pill ${buildsTabFilter === 'all' ? 'active' : ''}" data-bdt="all">全部 BD (${customList.length + presetList.length})</button>
+        <button class="pill ${buildsTabFilter === 'custom' ? 'active' : ''}" data-bdt="custom">⭐ 我的自定义 BD (${customList.length})</button>
+        <button class="pill ${buildsTabFilter === 'presets' ? 'active' : ''}" data-bdt="presets" style="${buildsTabFilter === 'presets' ? '' : 'border-color:rgba(216,186,124,0.45);color:var(--r-gold)'}">🏆 内置 Lv.14 终局预设 (${presetList.length})</button>
+      </div>
+      <div class="row" style="gap:6px">
+        ${live ? `<button class="chip-btn" id="btnViewLiveBd">👁 查看当前穿戴详情</button>` : ''}
+        <button class="chip-btn" id="btnRefreshBds">刷新</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px solid rgba(186,154,100,.14)">
+      <input class="search-input" id="bdNameInput" style="flex:1;min-width:170px;height:30px;font-size:12px" placeholder="给当前角色 BD 起个名字（如：我的冰法毕业套）..." value="${escapeHtml(bdCaptureName)}">
+      <input class="search-input" id="bdDescInput" style="flex:1;min-width:170px;height:30px;font-size:12px" placeholder="备注说明（可选）..." value="${escapeHtml(bdCaptureDesc)}">
+      <button class="btn-primary" id="btnCaptureBd" style="height:30px;padding:0 14px;flex:0 0 auto;font-size:12px">📸 保存当前角色 BD</button>
+    </div>
+    <div style="font-size:11px;color:${buildsState.inWorld ? 'var(--ivory-dim)' : 'var(--stone)'}">
+      ${buildsState.inWorld && live
+        ? `当前穿戴：${escapeHtml(summarizeBuildCompact(live))}（保存后永久写入游戏目录 WickedBuilds.json）`
+        : '请先进入游戏世界以实时读取当前角色穿戴并保存/一键换装（预设方案已可提前浏览）'}
+    </div>
+  </div>`;
+
+  host.querySelectorAll('[data-bdt]').forEach(btn => {
+    btn.addEventListener('click', () => { buildsTabFilter = btn.dataset.bdt; renderCenter(); });
+  });
+  const nmIn = document.getElementById('bdNameInput');
+  const dsIn = document.getElementById('bdDescInput');
+  if (nmIn) nmIn.addEventListener('input', () => { bdCaptureName = nmIn.value; });
+  if (dsIn) dsIn.addEventListener('input', () => { bdCaptureDesc = dsIn.value; });
+  document.getElementById('btnCaptureBd').addEventListener('click', captureCurrentBuildNow);
+  document.getElementById('btnRefreshBds').addEventListener('click', () => fetchBuildsState(true));
+  const btnViewLive = document.getElementById('btnViewLiveBd');
+  if (btnViewLive && live) {
+    btnViewLive.addEventListener('click', () => {
+      selectedBuildRef = { kind: 'live', id: 'live' };
+      renderBuildInspector(live, 'live');
+    });
+  }
+
+  const filterFn = (b) => {
+    if (!searchTerm) return true;
+    const hay = ((b.name || '') + ' ' + (b.desc || '') + ' ' + (b.tags || '') + ' ' + summarizeBuildCompact(b)).toLowerCase();
+    return hay.includes(searchTerm);
+  };
+  const showCustom = (buildsTabFilter === 'all' || buildsTabFilter === 'custom') ? customList.filter(filterFn) : [];
+  const showPresets = (buildsTabFilter === 'all' || buildsTabFilter === 'presets') ? presetList.filter(filterFn) : [];
+
+  document.getElementById('resultCount').textContent = `${showCustom.length + showPresets.length} 套 BD`;
+  box.className = 'item-list sets-mode';
+
+  let html = '';
+  if (buildsTabFilter !== 'presets') {
+    html += `<div style="font-family:var(--font-serif);font-size:13px;color:var(--brass-hi);margin:2px 0 6px;display:flex;justify-content:space-between;align-items:center">
+      <span>⭐ 我的自定义 BD（本地持久化，支持无限保存多套与一键切换）</span>
+      <span style="font-size:11px;color:var(--stone)">${showCustom.length} 套</span>
+    </div>`;
+    if (showCustom.length === 0) {
+      html += `<div class="panel-card" style="text-align:center;color:var(--stone);padding:20px;font-size:12px">
+        还没有保存过自定义 BD —— 在上方输入名称并点击「📸 保存当前角色 BD」，即可把当前全套武器、防具、戒指、宝石融合、附魔词条、武器/实用符文、人物特质与塞利姆核心一键存盘！
+      </div>`;
+    } else {
+      html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:9px;margin-bottom:14px">`;
+      for (const b of showCustom) {
+        const sel = selectedBuildRef && selectedBuildRef.kind === 'custom' && selectedBuildRef.id === b.id ? ' selected' : '';
+        html += `<div class="item-card${sel}" data-bdkind="custom" data-bdid="${escapeHtml(b.id)}">
+          <div class="ic-top">
+            <div class="ic-name" style="color:#d7b7ff">${escapeHtml(b.name)}</div>
+            <span class="ic-tag">自定义</span>
+          </div>
+          <div class="ic-sub" style="margin-top:3px">${escapeHtml(summarizeBuildCompact(b))}</div>
+          ${b.desc ? `<div style="font-size:11px;color:var(--ivory-dim);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(b.desc)}</div>` : ''}
+          <div class="row" style="margin-top:8px;justify-content:space-between;gap:5px">
+            <button class="chip-btn active" data-bdapply="${escapeHtml(b.id)}" data-bdname="${escapeHtml(b.name)}" style="padding:3px 10px;font-size:11.5px">⚡ 一键换装</button>
+            <div class="row" style="gap:4px">
+              <button class="chip-btn" data-bdrename="${escapeHtml(b.id)}">改名</button>
+              <button class="rm-btn" data-bddel="${escapeHtml(b.id)}">删除</button>
+            </div>
+          </div>
+        </div>`;
+      }
+      html += `</div>`;
+    }
+  }
+
+  if (buildsTabFilter !== 'custom') {
+    html += `<div style="font-family:var(--font-serif);font-size:13px;color:var(--r-gold);margin:6px 0 6px;display:flex;justify-content:space-between;align-items:center">
+      <span>🏆 内置 Lv.14 满配终局流派预设（30级可穿极限 · 100%满Roll · 3阶满升华 · 2槽融合）</span>
+      <span style="font-size:11px;color:var(--stone)">${showPresets.length} 套</span>
+    </div>`;
+    if (showPresets.length === 0) {
+      html += `<div class="panel-card" style="text-align:center;color:var(--stone);padding:24px;font-size:12px">正在从圣城全物品图鉴合成 Lv.14 满配预设方案，请稍候 1~2 秒后点右上角刷新...</div>`;
+    } else {
+      html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:9px">`;
+      for (const b of showPresets) {
+        const sel = selectedBuildRef && selectedBuildRef.kind === 'preset' && selectedBuildRef.id === b.id ? ' selected' : '';
+        const tagsArr = (b.tags || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        html += `<div class="item-card uniq${sel}" data-bdkind="preset" data-bdid="${escapeHtml(b.id)}">
+          <div class="ic-top">
+            <div class="ic-name">${escapeHtml(b.name)}</div>
+            <span class="ic-tag uniq">Lv.14 预设</span>
+          </div>
+          <div class="ic-sub" style="margin-top:3px">${escapeHtml(summarizeBuildCompact(b))}</div>
+          <div style="font-size:11px;color:var(--ivory-dim);margin-top:5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(b.desc)}</div>
+          <div class="row" style="margin-top:8px;justify-content:space-between;gap:5px">
+            <button class="chip-btn active" data-bdapply="${escapeHtml(b.id)}" data-bdname="${escapeHtml(b.name)}" style="padding:3px 11px;font-size:11.5px">⚡ 一键全套换装</button>
+            <button class="chip-btn" data-bddup="${escapeHtml(b.id)}" data-bdname="${escapeHtml(b.name)}">📋 复制到我的 BD</button>
+          </div>
+        </div>`;
+      }
+      html += `</div>`;
+    }
+  }
+
+  box.innerHTML = html;
+
+  box.querySelectorAll('[data-bdid]').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      const kind = card.dataset.bdkind;
+      const id = card.dataset.bdid;
+      selectedBuildRef = { kind, id };
+      const obj = getSelectedBuildObject();
+      if (obj) renderBuildInspector(obj, kind);
+      box.querySelectorAll('.item-card.selected').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+    });
+  });
+  box.querySelectorAll('[data-bdapply]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyBuildNow(btn.dataset.bdapply, btn.dataset.bdname);
+    });
+  });
+  box.querySelectorAll('[data-bddup]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      duplicateBuildNow(btn.dataset.bddup, btn.dataset.bdname + ' (我的副本)');
+    });
+  });
+  box.querySelectorAll('[data-bdrename]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const b = customList.find(x => x.id === btn.dataset.bdrename);
+      if (!b) return;
+      const nn = prompt('输入新的 BD 名称：', b.name);
+      if (nn === null) return;
+      const nd = prompt('输入新的 BD 备注（可留空）：', b.desc || '');
+      if (nd === null) return;
+      renameBuildNow(b.id, nn.trim() || b.name, nd.trim(), b.tags || '自建快照');
+    });
+  });
+  box.querySelectorAll('[data-bddel]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const b = customList.find(x => x.id === btn.dataset.bddel);
+      if (b && confirm(`确定删除自定义 BD「${b.name}」吗？`)) deleteBuildNow(b.id);
+    });
+  });
+}
+
+function renderCenter() {
+  const box = document.getElementById('itemList');
+  if (activeCat === 'build_loadouts') {
+    renderBuildsPanel(box);
+    return;
+  }
+  if (activeCat === 'boss_summon') {
+    renderBossSummonPanel(box);
+    return;
+  }
+  if (activeCat === 'class_insight' && !searchTerm) {
+    renderClassInsightPanel(box);
+    return;
+  }
+  if (activeCat !== 'class_insight') {
+    renderSubPanel();
+  } else {
+    document.getElementById('subPanelHost').innerHTML = '';
+  }
+  const list = (activeCat === 'class_insight') ? [] : getFilteredItems();
+
+  if (searchTerm && list.length === 0 && activeCat !== 'all') {
+    const globalList = allItems.filter(it => isVisibleItem(it) && matchesSearch(it));
+    if (globalList.length > 0) {
+      box.className = 'item-list';
+      renderFlatGrid(globalList, box, `当前分类下无匹配，已自动在「全部典籍」中检索到 ${globalList.length} 项结果（支持中/英文检索）`);
+      return;
+    }
+  }
+
+  if (activeCat === 'armor' && armorGroupBySet) {
+    box.className = 'item-list sets-mode';
+    renderArmorSets(list, box);
+  } else {
+    box.className = 'item-list';
+    renderFlatGrid(list, box);
+  }
+}
+
+function renderArmorSets(list, box) {
+  const groups = new Map();
+  for (const it of list) {
+    const prefix = deriveArmorSetName(it);
+    const key = prefix + '::' + (it.ccls || 0);
+    if (!groups.has(key)) groups.set(key, { prefix, ccls: it.ccls || 0, pieces: [] });
+    groups.get(key).pieces.push(it);
+  }
+  const sets = [...groups.values()].sort((a, b) => {
+    if (b.pieces.length !== a.pieces.length) return b.pieces.length - a.pieces.length;
+    return a.prefix.localeCompare(b.prefix, 'zh-CN');
+  });
+
+  document.getElementById('resultCount').textContent = `${sets.length} 套 · ${list.length} 件`;
+  if (sets.length === 0) {
+    box.innerHTML = `<div style="text-align:center;color:var(--stone);padding:44px;font-family:var(--font-serif)">未觅得相应防具套装</div>`;
+    return;
+  }
+
+  let html = '';
+  for (const s of sets) {
+    s.pieces.sort((a, b) => (ARMOR_SLOT_ORDER[a.armor] ?? 9) - (ARMOR_SLOT_ORDER[b.armor] ?? 9));
+    const ci = CLASS_INFO.get(s.ccls);
+    const clsTag = ci ? `${ci.factionName} · ${ci.className}` : '';
+    const inhMap = new Map();
+    for (const p of s.pieces) {
+      for (const inh of getItemInherentList(p)) {
+        inhMap.set(inh.label, { val: inh.valText, tone: getElementToneClass(inh.label, inh.statName) });
+      }
+    }
+    const pieceGuids = s.pieces.map(p => p.guid).join(',');
+    const setMat = (s.pieces.find(p => p.armorMat >= 1 && p.armorMat <= 4) || {}).armorMat || 0;
+
+    html += `<div class="set-card">
+      <div class="set-head">
+        <div class="set-title-wrap">
+          <span class="set-title">${escapeHtml(s.prefix)} 套装</span>
+          ${renderArmorMatBadge(setMat)}
+          <span class="badge">${s.pieces.length} 件</span>
+          ${clsTag ? `<span class="set-cls-badge">${escapeHtml(clsTag)}</span>` : ''}
+        </div>
+        <button class="chip-btn" data-dropset="${pieceGuids}" title="将该套装全部 ${s.pieces.length} 件一次性掉落到角色脚下">整套掉落脚下</button>
+      </div>`;
+    if (inhMap.size > 0) {
+      html += `<div class="set-inh-row">`;
+      for (const [k, info] of inhMap.entries()) {
+        html += `<span class="inh-chip ${info.tone}">${escapeHtml(k)} ${escapeHtml(info.val)}</span>`;
+      }
+      html += `</div>`;
+    }
+    html += `<div class="set-pieces">`;
+    for (const p of s.pieces) {
+      const sel = selectedItem && selectedItem.guid === p.guid ? ' selected' : '';
+      const pInh = getItemInherentList(p).map(x => `${x.label} ${x.valText}`).join(' · ');
+      const pMat = ARMOR_MAT_META[p.armorMat];
+      html += `<button class="piece-btn${sel}" data-guid="${p.guid}">
+        <span class="piece-slot">${pMat ? pMat.label + ' · ' : ''}${ARMOR_SLOT_NAME[p.armor] || '防具'}${p.uniq ? ' · 传奇' : ''}</span>
+        <span class="piece-name">${escapeHtml(p.name)}</span>
+        ${pInh ? `<span class="piece-inh">${escapeHtml(pInh)}</span>` : ''}
+      </button>`;
+    }
+    html += `</div></div>`;
+  }
+  box.innerHTML = html;
+
+  box.querySelectorAll('.piece-btn').forEach(el => {
+    el.addEventListener('click', () => {
+      const found = allItems.find(x => x.guid === el.dataset.guid);
+      if (found) selectItem(found);
+    });
+  });
+  box.querySelectorAll('[data-dropset]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const guids = btn.dataset.dropset.split(',').filter(Boolean);
+      let okCnt = 0;
+      for (const g of guids) {
+        try {
+          const r = await fetch(API + '/api/spawn', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ guid: g, count: 1, mode: 'drop', customize: false })
+          });
+          const d = await r.json();
+          if (d.ok) okCnt++;
+        } catch {}
+      }
+      showToast(okCnt > 0 ? `已将整套 ${okCnt}/${guids.length} 件防具掉落到脚下光点` : '整套掉落失败，请确认已进入世界', okCnt === 0);
+    });
+  });
+}
+
+function renderFlatGrid(list, box, bannerText = '') {
+  document.getElementById('resultCount').textContent = `${list.length} 项`;
+  if (list.length === 0) {
+    box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--stone);padding:44px;font-family:var(--font-serif)">未觅得匹配器物</div>`;
+    return;
+  }
+  const slice = list.slice(0, renderLimit);
+  let html = bannerText ? `<div class="global-fallback-banner">✦ ${escapeHtml(bannerText)}</div>` : '';
+  for (const it of slice) {
+    const sel = selectedItem && selectedItem.guid === it.guid ? ' selected' : '';
+    const ci = CLASS_INFO.get(it.ccls);
+    const finley = isFinleyKeepsake(it);
+    const matMeta = ARMOR_MAT_META[it.armorMat];
+    const subTag = finley ? '芬利信物' : (it.uniq ? '传奇' : (matMeta ? (matMeta.label + (ARMOR_SLOT_NAME[it.armor] ? '·' + ARMOR_SLOT_NAME[it.armor] : '')) : (ci ? ci.className : (WEAPON_CLASS_LABELS[it.wcls] || SECONDARY_LABELS[it.filter] || it.cat))));
+    const inhs = getItemInherentList(it);
+    const uLabels = (it.uEnch || []).map(eg => { const e = enchantByGuid.get(eg); return e ? getEnchantLabel(e) : ''; }).filter(Boolean);
+    const descPreview = uLabels.length > 0 ? uLabels.join('；') : (cleanText(it.desc) || cleanText(it.flavour) || (it.maxUpg > 0 ? `最高可锻造至 Lv.${it.maxUpg}` : it.id));
+    const enSub = (it.enName && it.enName !== it.name) ? (it.enName + ' · ') : '';
+    html += `<div class="item-card${it.uniq ? ' uniq' : ''}${sel}" data-guid="${it.guid}">
+      <div class="ic-top">
+        <div class="ic-name">${escapeHtml(it.name)}</div>
+        <span class="ic-tag${it.uniq ? ' uniq' : ''}">${escapeHtml(subTag)}</span>
+      </div>
+      <div class="ic-sub">${WEAPON_CLASS_LABELS[it.wcls] ? WEAPON_CLASS_LABELS[it.wcls] + ' · ' : ''}${it.maxUpg > 0 ? '上限 Lv.' + it.maxUpg + ' · ' : ''}${escapeHtml(enSub + it.id)}</div>
+      ${inhs.length > 0 ? `<div class="set-inh-row">${inhs.map(x => `<span class="inh-chip ${getElementToneClass(x.label, x.statName)}">${escapeHtml(x.label)} ${escapeHtml(x.valText)}</span>`).join('')}</div>` : ''}
+      <div class="ic-desc">${escapeHtml(descPreview)}</div>
+    </div>`;
+  }
+  if (list.length > renderLimit) {
+    html += `<div class="load-more-wrap"><button class="iron-btn" id="btnMore">展开更多典籍 (剩余 ${list.length - renderLimit} 项)</button></div>`;
+  }
+  box.innerHTML = html;
+
+  box.querySelectorAll('.item-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const found = allItems.find(x => x.guid === el.dataset.guid);
+      if (found) selectItem(found);
+    });
+  });
+  const bm = document.getElementById('btnMore');
+  if (bm) bm.addEventListener('click', () => { renderLimit += 160; renderCenter(); });
+}
+
+function isCustomizableEquip(it) {
+  return it && it.equip && (it.cat === 'weapon' || it.cat === 'armor' || it.cat === 'ring' || it.cat === 'tool' || it.maxUpg > 0 || it.eType > 0);
+}
+
+function selectItem(it) {
+  selectedItem = it;
+  const initRarity = it.uniq ? it.uniqRar : 0;
+  const initSlots = it.uniq ? 2 : (initRarity === 0 ? 4 : 2);
+  const initLinks = it.uniq ? 1 : (initRarity === 0 ? 2 : 1);
+  cust = {
+    count: 1,
+    rarity: initRarity,
+    upgradeLevel: it.maxUpg > 0 ? Math.min(11, it.maxUpg) : 0,
+    traitGuid: 0,
+    gemSlotCount: initSlots,
+    fusionLinks: initLinks,
+    gems: [0, 0, 0, 0],
+    enchants: [],
+    enchSearch: '',
+    enchTab: 'pos'
+  };
+  liveStats = [];
+  liveInherent = getItemInherentList(it);
+  renderCenter();
+  renderInspector();
+  if (it.equip) fetchItemStats(it.guid, cust.upgradeLevel);
+}
+
+async function fetchItemStats(guid, level) {
+  try {
+    const r = await fetch(`${API}/api/item-stats?guid=${encodeURIComponent(guid)}&level=${level}`);
+    const d = await r.json();
+    if (selectedItem && selectedItem.guid === guid) {
+      liveStats = d.stats || [];
+      if (d.inherent && d.inherent.length > 0) {
+        liveInherent = d.inherent.map(m => ({ ...formatInherentBonus(m), statName: m.statName || '' }));
+      }
+      renderStatsBox();
+    }
+  } catch {}
+}
+
+function renderStatsBox() {
+  const el = document.getElementById('statsSection');
+  if (!el) return;
+  let html = '';
+  if (liveStats && liveStats.length > 0) {
+    html += '<div class="wicked-stats">';
+    for (const s of liveStats) {
+      const label = STAT_ZH[s.name] || s.name;
+      const valStr = Number.isInteger(s.value) ? s.value : s.value.toFixed(1).replace(/\.0$/, '');
+      html += `<div class="wstat">
+        <div class="wstat-ico">${getStatSvg(s.name)}</div>
+        <div class="wstat-body">
+          <span class="wstat-k">${escapeHtml(label)}</span>
+          <span class="wstat-v">${valStr}</span>
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  // Screenshot 1 Faithful Divider + Inherent Fixed Bonuses Block!
+  if (liveInherent && liveInherent.length > 0) {
+    html += `<div class="wicked-hr"></div>
+      <div class="wicked-stats">`;
+    for (const inh of liveInherent) {
+      const tone = getElementToneClass(inh.label, inh.statName);
+      html += `<div class="wstat">
+        <div class="wstat-ico ${tone}">${getStatSvg(inh.statName || inh.label)}</div>
+        <div class="wstat-body">
+          <span class="wstat-k">${escapeHtml(inh.label)}</span>
+          <span class="wstat-v inh">${escapeHtml(inh.valText)}</span>
+        </div>
+      </div>`;
+    }
+    html += `</div><div class="inh-note">◆ 以上为该装备自带的固定固有属性（随件生效，不可洗改）；下方特质、附魔与宝石均可自由锻造定制。</div>`;
+  }
+  el.innerHTML = html || '<div style="font-size:11.5px;color:var(--stone)">无基础战斗属性</div>';
+}
+
+function formatRangeText(e) {
+  if (e.vmin === undefined || e.vmax === undefined) return '[数值]';
+  const a = Math.abs(Number(e.vmin)), b = Math.abs(Number(e.vmax));
+  if (a < 1e-6 && b < 1e-6) return '[数值]';
+  const isPct = (e.mt === 1) || (Math.max(a, b) > 0 && Math.max(a, b) < 2.0);
+  const fmt = (v) => isPct ? (Math.round(v * 1000) / 10 + '%') : String(Math.round(v * 10) / 10);
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  if (Math.abs(lo - hi) < 1e-4) return fmt(lo);
+  return `${fmt(lo)}~${fmt(hi)}`;
+}
+
+function getEnchantLabel(e) {
+  let raw = e.desc || e.name || '';
+  if (raw) {
+    const rng = formatRangeText(e);
+    raw = raw
+      .replace(/<[^>]+>/g, '')
+      .replace(/\[Stat[^\]]*\]/gi, '')
+      .replace(/\[!?\/?s[^\]]*\]/gi, '')
+      .replace(/\{0\}/g, rng)
+      .replace(/\{1\}/g, '[数值]')
+      .replace(/\s+\n/g, '\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    if (raw) return raw;
+  }
+  return e.id;
+}
+
+function getValidGemsForItem(it) {
+  if (!it || !it.filter) return [];
+  const key = String(it.filter);
+  return gemsList.filter(g => g.gemSlots && g.gemSlots[key]).map(g => {
+    const eg = g.gemSlots[key];
+    const ench = enchantByGuid.get(eg);
+    return { gem: g, effect: ench ? getEnchantLabel(ench) : eg };
+  });
+}
+
+function getValidTraitsForItem(it) {
+  if (!it || !it.eType) return [];
+  return allEnchants.filter(e => e.type === 4 && (e.itemMask & it.eType) !== 0);
+}
+
+function getValidEnchantsForItem(it, rarity, tab) {
+  if (!it || !it.eType || it.uniq) return [];
+  const itemCls = BigInt(it.eCls || '0');
+  return allEnchants.filter(e => {
+    if ((e.itemMask & it.eType) === 0) return false;
+    const cm = BigInt(e.clsMask || '0');
+    if (cm !== 0n && itemCls !== 0n && (cm & itemCls) === 0n) return false;
+    if (rarity === 1) { if (e.type !== 0) return false; }
+    else if (rarity === 2) {
+      if (tab === 'curse') { if (e.type !== 2) return false; }
+      else { if (e.type !== 0 && e.type !== 1) return false; }
+    } else return false;
+    if (cust.enchSearch) {
+      const hay = (getEnchantLabel(e) + ' ' + e.id).toLowerCase();
+      if (!hay.includes(cust.enchSearch)) return false;
+    }
+    return true;
+  });
+}
+
+function renderInspector() {
+  const ins = document.getElementById('inspector');
+  const it = selectedItem;
+  if (!it) return;
+
+  const ci = CLASS_INFO.get(it.ccls);
+  const subType = WEAPON_CLASS_LABELS[it.wcls] || SECONDARY_LABELS[it.filter] || it.cls;
+  const dmgSchool = DAMAGE_SCHOOL_LABELS[it.dmg] || '';
+  const descText = cleanText(it.desc);
+  const flavourText = cleanText(it.flavour);
+  const canCustom = isCustomizableEquip(it);
+  const curRar = it.uniq ? 3 : cust.rarity;
+
+  let html = '';
+
+  // 1. Authentic In-Game Tooltip Card (Name + Type + Stats + Inherent + Unique/Ring Effects)
+  html += `<div class="tooltip-card rar-${curRar}">
+    <div>
+      <div class="det-name r${curRar}">${escapeHtml(it.name)}</div>
+      ${it.enName && it.enName !== it.name ? `<div style="font-size:11.5px;color:var(--stone);margin-top:2px">${escapeHtml(it.enName)}</div>` : ''}
+      <div class="det-subtitle">${escapeHtml(subType)}${dmgSchool ? ' ｜ ' + dmgSchool : ''}${it.maxUpg > 0 ? ` ｜ <span id="statsLvlLabel">Lv.${Math.max(1, cust.upgradeLevel)}</span>` : ''}</div>
+    </div>
+    <div class="det-badges">
+      ${ci ? `<span class="badge cls">${escapeHtml(ci.factionName)} · ${escapeHtml(ci.className)}</span>` : ''}
+      ${isFinleyKeepsake(it) ? `<span class="badge gold">芬利兑换 · Boss信物</span>` : (it.uniq ? `<span class="badge gold">传奇唯一</span>` : '')}
+      ${it.maxUpg > 0 ? `<span class="badge">上限 Lv.${it.maxUpg}</span>` : ''}
+      <span class="badge">堆叠 ${it.maxStack}</span>
+      ${it.val > 0 ? `<span class="badge">价值 ${it.val}</span>` : ''}
+    </div>`;
+
+  if (it.equip) {
+    html += `<div id="statsSection"><div style="font-size:11.5px;color:var(--stone)">读取属性中...</div></div>`;
+  }
+
+  // Unique / Ring built-in enchantments right inside the Tooltip Card!
+  if (it.uEnch && it.uEnch.length > 0) {
+    const title = it.cat === 'ring' ? '戒指固有效果' : '传奇固有铭文';
+    html += `<div class="wicked-hr"></div>
+      <div class="panel-title"><span>${title}</span><span style="font-size:10.5px;color:var(--stone);font-weight:400">固定词条</span></div>
+      <div class="gem-table">`;
+    for (const eg of it.uEnch) {
+      const eObj = enchantByGuid.get(eg);
+      html += `<div class="gem-row"><span class="gem-slot-v" style="color:var(--r-gold)">◆ ${escapeHtml(eObj ? getEnchantLabel(eObj) : ('未解析词条 ' + eg))}</span></div>`;
+    }
+    html += `</div>`;
+  }
+
+  if (descText || flavourText) {
+    html += `<div class="wicked-hr"></div>`;
+    if (descText) html += `<div class="det-desc">${escapeHtml(descText)}</div>`;
+    if (flavourText) html += `<div class="det-flavour">${escapeHtml(flavourText)}</div>`;
+  }
+  html += `<div class="det-id">${escapeHtml(it.id)} · GUID ${it.guid}</div></div>`;
+
+  // Gem slot effects table
+  if (it.cat === 'gem' && it.gemSlots) {
+    const entries = Object.entries(it.gemSlots);
+    if (entries.length > 0) {
+      html += `<div class="panel-card"><div class="panel-title"><span>各部位镶嵌铭文</span></div><div class="gem-table">`;
+      for (const [st, eg] of entries) {
+        const eObj = enchantByGuid.get(eg);
+        html += `<div class="gem-row"><span class="gem-slot-k">${SECONDARY_LABELS[st] || ('部位' + st)}</span><span class="gem-slot-v">${escapeHtml(eObj ? getEnchantLabel(eObj) : eg)}</span></div>`;
+      }
+      html += `</div></div>`;
+    }
+  }
+
+  // Quick Spawn Card (non-customizable items)
+  if (!canCustom) {
+    html += `<div class="panel-card">
+      <div class="panel-title"><span>赐予物品</span></div>
+      <div class="row">
+        <span style="color:var(--ivory-dim)">数量</span>
+        <input class="qty-input" id="qtyInput" type="number" min="1" max="999" value="${cust.count}">
+        <button class="chip-btn" data-q="1">×1</button>
+        <button class="chip-btn" data-q="5">×5</button>
+        <button class="chip-btn" data-q="20">×20</button>
+        <button class="chip-btn" data-q="${Math.min(999, Math.max(1, it.maxStack))}">满堆(${it.maxStack})</button>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button class="btn-primary" id="btnDropQuick">掉落到脚下光点</button>
+        <button class="btn-secondary" id="btnInvQuick">直接入包</button>
+      </div>
+    </div>`;
+  }
+
+  // Equipment Legal Forging Customizer
+  if (canCustom) {
+    const validGems = getValidGemsForItem(it);
+    const validTraits = getValidTraitsForItem(it);
+    const activeGemSlots = Math.max(1, Math.min(4, cust.gemSlotCount || (it.uniq ? 2 : (cust.rarity === 0 ? 4 : 2))));
+    const effectiveLinks = it.uniq
+      ? (activeGemSlots >= 2 ? 1 : 0)
+      : Math.max(0, Math.min(Math.floor(activeGemSlots / 2), cust.fusionLinks));
+
+    html += `<div class="panel-card">
+      <div class="panel-title"><span>非固定属性锻造工坊</span><span style="font-size:11px;color:var(--stone);font-weight:400">当前版本合理范围</span></div>`;
+
+    if (it.uniq) {
+      html += `<div style="font-size:12px;color:var(--r-gold)">传奇唯一器物保留原版铭文，可调整等级、特质与宝石。</div>`;
+    } else {
+      html += `<div>
+        <div style="font-size:11.5px;color:var(--ivory-dim);margin-bottom:5px">器物品质</div>
+        <div class="rarity-group">
+          <button class="rar-btn r0 ${cust.rarity === 0 ? 'active' : ''}" data-r="0">普通 · 白 (4槽)</button>
+          <button class="rar-btn r1 ${cust.rarity === 1 ? 'active' : ''}" data-r="1">魔法 · 蓝 (附魔)</button>
+          <button class="rar-btn r2 ${cust.rarity === 2 ? 'active' : ''}" data-r="2">诅咒 · 紫 (高词条)</button>
+        </div>
+      </div>`;
+    }
+
+    if (it.maxUpg > 0) {
+      const curLvl = Math.max(1, cust.upgradeLevel);
+      const hint = getLevelHintInfo(curLvl);
+      const ptrMax = Math.min(11, it.maxUpg);
+      const wearMax = Math.min(14, it.maxUpg);
+      html += `<div>
+        <div style="font-size:11.5px;color:var(--ivory-dim);margin-bottom:2px">装备等级（PTR 满级铁匠上限 Lv.11 ｜ 30级人物可穿极限 Lv.14）</div>
+        <div class="lvl-chips">
+          <button class="lvl-chip ${curLvl===1?'active':''}" data-lvlpreset="1">Lv.1 初始</button>
+          <button class="lvl-chip ${curLvl===ptrMax?'active':''}" data-lvlpreset="${ptrMax}">Lv.${ptrMax} · PTR合法满强</button>
+          ${it.maxUpg >= 14 ? `<button class="lvl-chip ${curLvl===wearMax?'active':''}" data-lvlpreset="${wearMax}">Lv.${wearMax} · 30级可穿极限</button>` : ''}
+        </div>
+        <div class="slider-row">
+          <input type="range" id="upgSlider" min="1" max="${it.maxUpg}" value="${curLvl}">
+          <span class="lvl-val" id="upgVal">Lv.${curLvl} / ${it.maxUpg}</span>
+        </div>
+        <div class="lvl-hint ${hint.cls}" id="upgHint">${hint.text}</div>
+      </div>`;
+    }
+
+    if (validTraits.length > 0) {
+      html += `<div>
+        <div style="font-size:11.5px;color:var(--ivory-dim);margin-bottom:4px">装备特质 / 词面（非固定，可自选）</div>
+        <select class="styled-select" id="traitSelect">
+          <option value="0">— 默认随机特质 —</option>
+          ${validTraits.map(t => `<option value="${t.guid}" ${String(cust.traitGuid)===String(t.guid)?'selected':''}>${escapeHtml(getEnchantLabel(t))}</option>`).join('')}
+        </select>
+      </div>`;
+    }
+
+    if (validGems.length > 0) {
+      const maxLinksForSlots = Math.floor(activeGemSlots / 2);
+      html += `<div style="display:flex;flex-direction:column;gap:6px">
+        <div class="row" style="justify-content:space-between">
+          <span style="font-size:11.5px;color:var(--ivory-dim)">宝石镶嵌与融合（已过滤合法宝石）</span>
+          <div class="row" style="gap:4px">
+            ${[1, 2, 3, 4].map(n => `<button class="chip-btn ${activeGemSlots === n ? 'active' : ''}" data-gemslots="${n}">${n}槽</button>`).join('')}
+          </div>
+        </div>`;
+
+      if (it.uniq) {
+        html += `<div style="font-size:11px;color:${activeGemSlots >= 2 ? '#9ce4f7' : 'var(--stone)'}">
+          ${activeGemSlots >= 2
+            ? '✦ 传奇装备 ≥2 槽自动激活槽 1 + 槽 2 宝石融合链接（与芬利兑换一致，可留空回游戏手镶或直接镶好）'
+            : '提示：切换为 2 槽及以上即可自动激活槽 1 + 槽 2 宝石融合链接'}
+        </div>`;
+      } else if (maxLinksForSlots > 0) {
+        html += `<div class="row" style="justify-content:space-between;font-size:11px;color:var(--ivory-dim)">
+          <span>宝石融合链接</span>
+          <div class="row" style="gap:4px">
+            <button class="chip-btn ${effectiveLinks === 0 ? 'active' : ''}" data-flinks="0">无融合</button>
+            <button class="chip-btn ${effectiveLinks === 1 ? 'active' : ''}" data-flinks="1">1 组 (槽1+2)</button>
+            ${maxLinksForSlots >= 2 ? `<button class="chip-btn ${effectiveLinks === 2 ? 'active' : ''}" data-flinks="2">2 组 (槽1+2 & 3+4)</button>` : ''}
+          </div>
+        </div>`;
+      }
+
+      html += `<div style="display:flex;flex-direction:column;gap:5px">`;
+      for (let s = 0; s < activeGemSlots; s++) {
+        html += `<select class="styled-select gem-select" data-slot="${s}">
+          <option value="0">— 宝石槽 ${s + 1}：空 —</option>`;
+        for (const vg of validGems) {
+          const sel = String(cust.gems[s]) === String(vg.gem.guid) ? ' selected' : '';
+          html += `<option value="${vg.gem.guid}"${sel}>${escapeHtml(vg.gem.name)} ｜ ${escapeHtml(vg.effect)}</option>`;
+        }
+        html += `</select>`;
+        if (s === 1 && effectiveLinks >= 1) {
+          html += `<div class="fusion-link-bar">✦ 槽 1 + 槽 2 宝石融合链接已启用（镶嵌两颗宝石后自动计算融合效果）</div>`;
+        } else if (s === 3 && effectiveLinks >= 2) {
+          html += `<div class="fusion-link-bar">✦ 槽 3 + 槽 4 宝石融合链接已启用（镶嵌两颗宝石后自动计算融合效果）</div>`;
+        }
+      }
+      html += `</div></div>`;
+    }
+
+    if (!it.uniq && cust.rarity >= 1 && it.eType > 0) {
+      const maxPos = 4;
+      const posEnchs = cust.enchants.filter(x => x.type !== 2);
+      const curseEnchs = cust.enchants.filter(x => x.type === 2);
+      const usedGroups = new Set(cust.enchants.filter(x => x.grp > 0).map(x => x.grp));
+      const usedGuids = new Set(cust.enchants.map(x => x.guid));
+
+      html += `<div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">
+        <div class="panel-title">
+          <span>附魔铭文 (${posEnchs.length}/${maxPos}${cust.rarity === 2 ? ` · 诅咒 ${curseEnchs.length}/1` : ''})</span>
+          ${cust.rarity === 2 ? `<div class="row" style="gap:4px">
+            <button class="chip-btn ${cust.enchTab === 'pos' ? 'active' : ''}" id="tabPos">正面词条</button>
+            <button class="chip-btn ${cust.enchTab === 'curse' ? 'active' : ''}" id="tabCurse">诅咒负面</button>
+          </div>` : ''}
+        </div>`;
+
+      for (let idx = 0; idx < cust.enchants.length; idx++) {
+        const ce = cust.enchants[idx];
+        const eObj = enchantByGuid.get(ce.guid);
+        const isCurse = ce.type === 2;
+        html += `<div class="slot-box">
+          <div class="slot-head">
+            <span class="slot-text${isCurse ? ' curse' : ''}">${isCurse ? '[诅咒] ' : ''}${escapeHtml(eObj ? getEnchantLabel(eObj) : ce.guid)}</span>
+            <button class="rm-btn" data-rm="${idx}">移除</button>
+          </div>
+          <div class="row" style="font-size:11px;color:var(--ivory-dim)">
+            <span>数值品质</span>
+            <input type="range" class="eq-slider" data-idx="${idx}" min="0" max="100" value="${ce.quality}" style="flex:1;accent-color:var(--brass-hi)">
+            <span style="min-width:34px;color:var(--brass-hi);font-weight:700">${ce.quality}%</span>
+            <span>升华</span>
+            <select class="ex-select" data-idx="${idx}" style="background:#070b0e;color:var(--ivory);border:1px solid var(--brass-line);padding:1px 4px;font-size:11px">
+              <option value="0" ${ce.exalt===0?'selected':''}>0阶</option>
+              <option value="1" ${ce.exalt===1?'selected':''}>1阶</option>
+              <option value="2" ${ce.exalt===2?'selected':''}>2阶</option>
+              <option value="3" ${ce.exalt===3?'selected':''}>3阶(满)</option>
+            </select>
+          </div>
+        </div>`;
+      }
+
+      const pool = getValidEnchantsForItem(it, cust.rarity, cust.enchTab);
+      html += `<input class="search-input" id="enchSearchInput" style="height:30px;font-size:12px" placeholder="检索合法铭文 (${pool.length} 条可选)..." value="${escapeHtml(cust.enchSearch)}">`;
+      html += `<div class="picker-box">`;
+      if (pool.length === 0) {
+        html += `<div style="padding:12px;text-align:center;color:var(--stone);font-size:12px">当前部位/品质下无匹配铭文</div>`;
+      } else {
+        for (const e of pool.slice(0, 80)) {
+          const isCurse = e.type === 2;
+          const dup = usedGuids.has(e.guid);
+          const grpConflict = e.grp > 0 && usedGroups.has(e.grp);
+          const full = isCurse ? (curseEnchs.length >= 1) : (posEnchs.length >= maxPos);
+          const dis = dup || grpConflict || full;
+          const tagCls = isCurse ? 'pt-curse' : (e.type === 1 ? 'pt-purple' : 'pt-blue');
+          const tagTxt = isCurse ? '诅咒' : (e.type === 1 ? '紫' : '蓝');
+          html += `<div class="pick-row${dis ? ' disabled' : ''}" data-add="${e.guid}" title="${grpConflict ? '与已选铭文同互斥组' : ''}">
+            <span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(getEnchantLabel(e))}</span>
+            <span class="pick-tag ${tagCls}">${grpConflict ? '互斥' : tagTxt}</span>
+          </div>`;
+        }
+      }
+      html += `</div></div>`;
+    }
+
+    html += `<div class="row" style="margin-top:6px">
+      <button class="btn-primary" id="btnDropCustom">锻造并掉落脚下光点</button>
+      <button class="btn-secondary" id="btnInvCustom">直接入包</button>
+    </div></div>`;
+  }
+
+  ins.innerHTML = html;
+  renderStatsBox();
+  bindInspectorEvents();
+}
+
+function bindInspectorEvents() {
+  const it = selectedItem;
+  if (!it) return;
+
+  const qtyIn = document.getElementById('qtyInput');
+  if (qtyIn) {
+    qtyIn.addEventListener('input', () => { cust.count = Math.max(1, Math.min(999, parseInt(qtyIn.value, 10) || 1)); });
+    document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+      cust.count = Number(b.dataset.q); qtyIn.value = cust.count;
+    }));
+  }
+
+  const bDQ = document.getElementById('btnDropQuick');
+  const bIQ = document.getElementById('btnInvQuick');
+  if (bDQ) bDQ.addEventListener('click', () => doSpawn('drop', false));
+  if (bIQ) bIQ.addEventListener('click', () => doSpawn('inventory', false));
+
+  document.querySelectorAll('.rar-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const nr = Number(b.dataset.r);
+      if (cust.rarity !== nr) {
+        cust.rarity = nr;
+        cust.gemSlotCount = (nr === 0) ? 4 : 2;
+        cust.fusionLinks = (nr === 0) ? 2 : 1;
+        cust.enchants = [];
+        cust.enchTab = 'pos';
+        renderInspector();
+      }
+    });
+  });
+
+  const upg = document.getElementById('upgSlider');
+  const syncLevelUi = (nv) => {
+    cust.upgradeLevel = nv;
+    if (upg) upg.value = nv;
+    const uv = document.getElementById('upgVal');
+    if (uv) uv.textContent = `Lv.${nv} / ${it.maxUpg}`;
+    const lbl = document.getElementById('statsLvlLabel');
+    if (lbl) lbl.textContent = `Lv.${nv}`;
+    const hEl = document.getElementById('upgHint');
+    if (hEl) {
+      const h = getLevelHintInfo(nv);
+      hEl.className = 'lvl-hint ' + h.cls;
+      hEl.textContent = h.text;
+    }
+    document.querySelectorAll('[data-lvlpreset]').forEach(c => c.classList.toggle('active', Number(c.dataset.lvlpreset) === nv));
+    fetchItemStats(it.guid, nv);
+  };
+  if (upg) {
+    upg.addEventListener('input', () => syncLevelUi(Number(upg.value)));
+  }
+  document.querySelectorAll('[data-lvlpreset]').forEach(b => {
+    b.addEventListener('click', () => syncLevelUi(Number(b.dataset.lvlpreset)));
+  });
+
+  const trSel = document.getElementById('traitSelect');
+  if (trSel) trSel.addEventListener('change', () => { cust.traitGuid = trSel.value === '0' ? 0 : trSel.value; });
+
+  document.querySelectorAll('[data-gemslots]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const n = Number(btn.dataset.gemslots);
+      cust.gemSlotCount = n;
+      if (it.uniq) {
+        cust.fusionLinks = n >= 2 ? 1 : 0;
+      } else {
+        const maxL = Math.floor(n / 2);
+        if (n >= 2 && cust.fusionLinks === 0) cust.fusionLinks = 1;
+        else if (cust.fusionLinks > maxL) cust.fusionLinks = maxL;
+      }
+      renderInspector();
+    });
+  });
+
+  document.querySelectorAll('[data-flinks]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cust.fusionLinks = Number(btn.dataset.flinks);
+      renderInspector();
+    });
+  });
+
+  document.querySelectorAll('.gem-select').forEach(sel => {
+    sel.addEventListener('change', () => { cust.gems[Number(sel.dataset.slot)] = sel.value === '0' ? 0 : sel.value; });
+  });
+
+  const tPos = document.getElementById('tabPos');
+  const tCur = document.getElementById('tabCurse');
+  if (tPos) tPos.addEventListener('click', () => { cust.enchTab = 'pos'; renderInspector(); });
+  if (tCur) tCur.addEventListener('click', () => { cust.enchTab = 'curse'; renderInspector(); });
+
+  const es = document.getElementById('enchSearchInput');
+  if (es) {
+    es.addEventListener('input', () => {
+      cust.enchSearch = es.value.trim().toLowerCase();
+      const pos = es.selectionStart;
+      renderInspector();
+      const es2 = document.getElementById('enchSearchInput');
+      if (es2) { es2.focus(); es2.setSelectionRange(pos, pos); }
+    });
+  }
+
+  document.querySelectorAll('[data-add]').forEach(row => {
+    row.addEventListener('click', () => {
+      const g = row.dataset.add;
+      const eObj = enchantByGuid.get(g);
+      if (!eObj) return;
+      cust.enchants.push({ guid: g, quality: 100, exalt: 0, type: eObj.type, grp: eObj.grp });
+      renderInspector();
+    });
+  });
+
+  document.querySelectorAll('[data-rm]').forEach(btn => {
+    btn.addEventListener('click', () => { cust.enchants.splice(Number(btn.dataset.rm), 1); renderInspector(); });
+  });
+
+  document.querySelectorAll('.eq-slider').forEach(sl => {
+    sl.addEventListener('input', () => {
+      const idx = Number(sl.dataset.idx);
+      cust.enchants[idx].quality = Number(sl.value);
+      sl.nextElementSibling.textContent = sl.value + '%';
+    });
+  });
+
+  document.querySelectorAll('.ex-select').forEach(sel => {
+    sel.addEventListener('change', () => { cust.enchants[Number(sel.dataset.idx)].exalt = Number(sel.value); });
+  });
+
+  const bDC = document.getElementById('btnDropCustom');
+  const bIC = document.getElementById('btnInvCustom');
+  if (bDC) bDC.addEventListener('click', () => doSpawn('drop', true));
+  if (bIC) bIC.addEventListener('click', () => doSpawn('inventory', true));
+}
+
+async function doSpawn(mode, customize) {
+  if (!selectedItem) return;
+  const hasGems = getValidGemsForItem(selectedItem).length > 0;
+  const activeGemSlots = hasGems ? Math.max(1, Math.min(4, cust.gemSlotCount || (selectedItem.uniq ? 2 : (cust.rarity === 0 ? 4 : 2)))) : 0;
+  const effectiveLinks = !hasGems ? -1 : (selectedItem.uniq
+    ? (activeGemSlots >= 2 ? 1 : 0)
+    : Math.max(0, Math.min(Math.floor(activeGemSlots / 2), cust.fusionLinks)));
+  const payload = {
+    guid: selectedItem.guid,
+    count: customize ? 1 : cust.count,
+    mode,
+    customize,
+    upgradeLevel: cust.upgradeLevel,
+    rarity: selectedItem.uniq ? selectedItem.uniqRar : cust.rarity,
+    traitGuid: customize ? (cust.traitGuid || 0) : 0,
+    gemSlotCount: customize ? activeGemSlots : 0,
+    fusionLinks: customize ? effectiveLinks : -1,
+    enchantments: customize ? cust.enchants.map(e => ({ guid: e.guid, quality: e.quality, exalt: e.exalt })) : [],
+    gems: customize && hasGems ? cust.gems.slice(0, activeGemSlots).map(g => g || 0) : []
+  };
+  try {
+    const r = await fetch(API + '/api/spawn', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已生成' : '生成失败'), !d.ok);
+  } catch {
+    showToast('请求失败：请确认游戏已启动', true);
+  }
+}
+
+// ============================================================
+// GitHub Release Auto-Update Checker
+// ============================================================
+const LOCAL_MOD_VERSION = '1.0.0';
+const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
+
+function compareSemver(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
+async function launchStandaloneUpdater() {
+  try {
+    const r = await fetch(API + '/api/launch-updater', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '已启动独立更新程序' : '启动更新程序失败'), !d.ok);
+  } catch {
+    showToast('启动更新程序失败：可直接双击游戏根目录的「检查更新.bat」', true);
+  }
+}
+
+async function checkModUpdate(manual) {
+  const banner = document.getElementById('updateBanner');
+  const bText = document.getElementById('updateBannerText');
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+      headers: { 'Accept': 'application/vnd.github+json' }
+    });
+    if (!r.ok) {
+      if (manual) showToast('暂未检测到新版本或 GitHub 连接受限（可双击「检查更新.bat」）', true);
+      return;
+    }
+    const rel = await r.json();
+    const latest = String(rel.tag_name || '').replace(/^v/i, '');
+    if (latest && compareSemver(latest, LOCAL_MOD_VERSION) > 0) {
+      if (bText) bText.textContent = `✨ 发现修改器新版本 v${latest}（当前 v${LOCAL_MOD_VERSION}）：${(rel.name || '点击右侧一键下载并自动更新').slice(0, 48)}`;
+      if (banner) banner.style.display = 'flex';
+      if (manual) showToast(`发现新版本 v${latest}！可点击顶部「立即自动更新」`);
+    } else if (manual) {
+      showToast(`当前已是最新版本 (v${LOCAL_MOD_VERSION})`);
+    }
+  } catch {
+    if (manual) launchStandaloneUpdater();
+  }
+}
+
+const btnCheckUpd = document.getElementById('btnCheckUpdate');
+if (btnCheckUpd) btnCheckUpd.addEventListener('click', () => checkModUpdate(true));
+const btnApplyUpd = document.getElementById('btnApplyUpdate');
+if (btnApplyUpd) btnApplyUpd.addEventListener('click', () => launchStandaloneUpdater());
+const btnDismissUpd = document.getElementById('btnDismissUpdate');
+if (btnDismissUpd) btnDismissUpd.addEventListener('click', () => {
+  const b = document.getElementById('updateBanner');
+  if (b) b.style.display = 'none';
+});
+
+pollStatus();
+loadAllData(false);
+setTimeout(() => checkModUpdate(false), 2500);
+setInterval(pollStatus, 1800);
+</script>
+</body>
+</html>
