@@ -34,9 +34,9 @@
 
 | 模块 | 压缩包下载（v1.0.0） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [恶意不息_内置图鉴锻造修改器Mod.zip](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/%E6%81%B6%E6%84%8F%E4%B8%8D%E6%81%AF_%E5%86%85%E7%BD%AE%E5%9B%BE%E9%89%B4%E9%94%BB%E9%80%A0%E4%BF%AE%E6%94%B9%E5%99%A8Mod.zip) | **单人国度**刷装备、洗词条、调难度/瘟疫、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [恶意不息_联机最高难度锁定补丁.zip](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/%E6%81%B6%E6%84%8F%E4%B8%8D%E6%81%AF_%E8%81%94%E6%9C%BA%E6%9C%80%E9%AB%98%E9%9A%BE%E5%BA%A6%E9%94%81%E5%AE%9A%E8%A1%A5%E4%B8%81.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [恶意不息_联机瘟疫无限命数补丁.zip](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/%E6%81%B6%E6%84%8F%E4%B8%8D%E6%81%AF_%E8%81%94%E6%9C%BA%E7%98%9F%E7%96%AB%E6%97%A0%E9%99%90%E5%91%BD%E6%95%B0%E8%A1%A5%E4%B8%81.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.0.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedInsightMod-v1.0.0.zip) | **单人国度**刷装备、洗词条、调难度/瘟疫、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.0.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedDifficultyLock-v1.0.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.0.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedInfiniteLives-v1.0.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
 > 💡 三个模块共用同一个 `version.dll` 通用加载器，可以**任意自由组合共存**，直接覆盖 `version.dll` 即可。
 
