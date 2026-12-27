@@ -3726,16 +3726,16 @@ async function fetchLatestReleaseMeta() {
   const bust = Math.floor(Date.now() / 60000);
   const sources = [
     {
-      url: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO}@main/latest.json?t=${bust}`,
-      headers: {}
-    },
-    {
       url: `https://raw.githubusercontent.com/${GITHUB_REPO}/main/latest.json?t=${bust}`,
       headers: {}
     },
     {
       url: `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
       headers: { 'Accept': 'application/vnd.github+json' }
+    },
+    {
+      url: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO}@main/latest.json?t=${bust}`,
+      headers: {}
     }
   ];
   for (const src of sources) {

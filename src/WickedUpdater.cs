@@ -177,17 +177,8 @@ namespace WickedUpdater
             var errs = new List<string>();
             string finalUrl, e;
 
-            // Source 1: jsDelivr global CDN (zero rate-limit, works cleanly in CN without VPN!)
-            string txt = HttpGetText(JsDelivrManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 7000, out finalUrl, out e);
-            if (!string.IsNullOrEmpty(txt))
-            {
-                var info = ParseManifestJson(txt);
-                if (info != null) return info;
-            }
-            else if (!string.IsNullOrEmpty(e)) errs.Add("CDN:" + e);
-
-            // Source 2: raw.githubusercontent.com (zero rate-limit, instant commit propagation)
-            txt = HttpGetText(RawManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 8000, out finalUrl, out e);
+            // Source 1: raw.githubusercontent.com (zero rate-limit, real-time latest.json)
+            string txt = HttpGetText(RawManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 7500, out finalUrl, out e);
             if (!string.IsNullOrEmpty(txt))
             {
                 var info = ParseManifestJson(txt);
@@ -195,13 +186,13 @@ namespace WickedUpdater
             }
             else if (!string.IsNullOrEmpty(e)) errs.Add("Raw:" + e);
 
-            // Source 3: GitHub Releases /latest 302 redirect (zero API rate-limit)
+            // Source 2: GitHub Releases /latest 302 redirect (zero rate-limit, 0-second fresh)
             var redirInfo = FetchViaRedirect(out e);
             if (redirInfo != null) return redirInfo;
             if (!string.IsNullOrEmpty(e)) errs.Add("Web:" + e);
 
-            // Source 4: Official GitHub REST API (fallback when not rate-limited)
-            txt = HttpGetText(LatestApiUrl, 9000, out finalUrl, out e);
+            // Source 3: Official GitHub REST API (fallback when not rate-limited)
+            txt = HttpGetText(LatestApiUrl, 8000, out finalUrl, out e);
             if (!string.IsNullOrEmpty(txt))
             {
                 var apiInfo = ParseReleaseJson(txt);
@@ -209,6 +200,15 @@ namespace WickedUpdater
                     return apiInfo;
             }
             else if (!string.IsNullOrEmpty(e)) errs.Add("API:" + e);
+
+            // Source 4: jsDelivr global CDN (CN no-VPN fallback; note CDN may cache @main briefly)
+            txt = HttpGetText(JsDelivrManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 7500, out finalUrl, out e);
+            if (!string.IsNullOrEmpty(txt))
+            {
+                var info = ParseManifestJson(txt);
+                if (info != null) return info;
+            }
+            else if (!string.IsNullOrEmpty(e)) errs.Add("CDN:" + e);
 
             error = "所有更新检查通道均暂不可用：" + string.Join(" | ", errs.ToArray());
             return null;
