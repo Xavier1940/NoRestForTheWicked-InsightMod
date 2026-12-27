@@ -32,11 +32,11 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.2.1） | 适用场景 |
+| 模块 | 压缩包下载（v1.2.2） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.1.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.1/WickedInsightMod-v1.2.1.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.1.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.1/WickedDifficultyLock-v1.2.1.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.1.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.1/WickedInfiniteLives-v1.2.1.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.2.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedInsightMod-v1.2.2.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.2.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedDifficultyLock-v1.2.2.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.2.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedInfiniteLives-v1.2.2.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
 > 💡 **多 Mod 长期无冲突兼容（`hid.dll` 通用加载架构）**：
 > - 本套件使用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
@@ -45,7 +45,11 @@
 
 ---
 
-## 🆕 v1.2.1 更新亮点
+## 🆕 v1.2.2 更新亮点
+
+- **自动更新升级为「四源零限流引擎」**：彻底摆脱 GitHub 未认证 API（`api.github.com` 60 次/小时）在共享 IP / VPN 节点下触发 `403 rate limit exceeded` 的问题！`WickedUpdater.exe` 与游戏内面板统一改用 **jsDelivr 全球免翻墙 CDN → `raw.githubusercontent.com/main/latest.json` → GitHub Releases 302 重定向 → GitHub API** 四级自动回退链，并缩短正常启动更新提醒窗口至 25 秒、新增 `gh-proxy.org` 加速下载线路。
+
+### 历史更新（v1.2.1）
 
 - **修复修改国度难度退出重进被 PTR 重置回难度 1（天选者之路）**：启动时通过唯一特征码自动解除 PTR 客户端硬编码的 `UseRealmDifficultyOverride` 强制覆盖，修改后的国度难度退出主菜单并重新进入后持久生效；同步修正 `Quantum.RealmDifficulty` 枚举名解析。
 - **修复退出重进国度/重生时可能触发的异常连环闪退**：静态 NPC/Boss 目录扫描一次后重进国度不再重复扫描，`Frame::FindAssetName` 改为经 `il2cpp_runtime_invoke` 捕获托管异常的安全调用，彻底杜绝异常泄漏至 `CommandProcessingSystem`。

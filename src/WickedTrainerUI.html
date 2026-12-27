@@ -766,7 +766,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.1</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.2</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -3696,7 +3696,7 @@ function openConfirmModal({ title, message, confirmText = '确定', danger = fal
 // ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.2.1';
+const LOCAL_MOD_VERSION = '1.2.2';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {
@@ -3718,19 +3718,52 @@ async function launchStandaloneUpdater() {
   }
 }
 
+async function fetchLatestReleaseMeta() {
+  const bust = Math.floor(Date.now() / 60000);
+  const sources = [
+    {
+      url: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO}@main/latest.json?t=${bust}`,
+      headers: {}
+    },
+    {
+      url: `https://raw.githubusercontent.com/${GITHUB_REPO}/main/latest.json?t=${bust}`,
+      headers: {}
+    },
+    {
+      url: `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      headers: { 'Accept': 'application/vnd.github+json' }
+    }
+  ];
+  for (const src of sources) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6500);
+      const r = await fetch(src.url, { headers: src.headers, signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const latest = String(d.version || d.tag_name || '').replace(/^v/i, '').trim();
+      if (latest && /^\d+\.\d+/.test(latest)) {
+        return { version: latest, name: d.name || ('v' + latest) };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 async function checkModUpdate(manual) {
   const banner = document.getElementById('updateBanner');
   const bText = document.getElementById('updateBannerText');
   try {
-    const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-      headers: { 'Accept': 'application/vnd.github+json' }
-    });
-    if (!r.ok) {
-      if (manual) showToast('暂未检测到新版本或 GitHub 连接受限（可双击「检查更新.bat」）', true);
+    const rel = await fetchLatestReleaseMeta();
+    if (!rel) {
+      if (manual) {
+        showToast('网页直连受限，正在自动唤起独立更新程序...');
+        launchStandaloneUpdater();
+      }
       return;
     }
-    const rel = await r.json();
-    const latest = String(rel.tag_name || '').replace(/^v/i, '');
+    const latest = rel.version;
     if (latest && compareSemver(latest, LOCAL_MOD_VERSION) > 0) {
       if (bText) bText.textContent = `✨ 发现修改器新版本 v${latest}（当前 v${LOCAL_MOD_VERSION}）：${(rel.name || '点击右侧一键下载并自动更新').slice(0, 48)}`;
       if (banner) banner.style.display = 'flex';

@@ -1,0 +1,9 @@
+{
+  "version": "1.2.2",
+  "tag_name": "v1.2.2",
+  "name": "v1.2.2 — 自动更新升级为多源零限流引擎（免疫 GitHub API 403 限流与国内网络受限）",
+  "html_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/tag/v1.2.2",
+  "asset_name": "WickedInsightMod-v1.2.2.zip",
+  "download_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedInsightMod-v1.2.2.zip",
+  "body": "1. 自动更新全面升级为四源零限流检测链（GitHub Raw 清单 / Releases 302 重定向 / jsDelivr 全球免翻墙 CDN / GitHub API），彻底解决共享 IP 或 VPN 节点触发 GitHub API 403 限流导致检测不到新版的问题；\n2. 游戏内「检查更新」按钮与启动看门狗同步支持多源免限流检测，并在游戏正常启动 25 秒后自动弹窗提醒更新；\n3. 包含 v1.2.1 全部修复：国度难度持久生效（解除 PTR 硬编码重置）、重进国度防闪退、Boss 安全消除、原版底部 Boss 大血条/韧性条、一键全解塞利姆核心、同名 Boss 变体标识。"
+}

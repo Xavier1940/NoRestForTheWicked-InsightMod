@@ -57,6 +57,9 @@ namespace WickedUpdater
         public const string Repo = "Xavier1940/NoRestForTheWicked-InsightMod";
         public const string ReleasesPage = "https://github.com/" + Repo + "/releases";
         private static readonly string LatestApiUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
+        private static readonly string LatestRedirectUrl = "https://github.com/" + Repo + "/releases/latest";
+        private static readonly string RawManifestUrl = "https://raw.githubusercontent.com/" + Repo + "/main/latest.json";
+        private static readonly string JsDelivrManifestUrl = "https://cdn.jsdelivr.net/gh/" + Repo + "@main/latest.json";
 
         static GitHubApi()
         {
@@ -67,44 +70,147 @@ namespace WickedUpdater
             catch { }
         }
 
-        public static ReleaseInfo FetchLatest(out string error)
+        private static string HttpGetText(string url, int timeoutMs, out string finalUrl, out string error)
+        {
+            finalUrl = url;
+            error = null;
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = "GET";
+                req.UserAgent = "WickedInsightUpdater/1.2 (Maomao-Gemini)";
+                req.Accept = "application/json, text/plain, */*";
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                req.AllowAutoRedirect = true;
+
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                {
+                    if (resp.ResponseUri != null) finalUrl = resp.ResponseUri.ToString();
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        return sr.ReadToEnd();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return null;
+            }
+        }
+
+        private static ReleaseInfo ParseManifestJson(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            string tag = ExtractJsonStr(json, "tag_name");
+            string ver = ExtractJsonStr(json, "version");
+            if (string.IsNullOrEmpty(ver)) ver = VersionHelper.Normalize(tag);
+            if (string.IsNullOrEmpty(ver) || ver == "0.0.0") return null;
+            if (string.IsNullOrEmpty(tag)) tag = "v" + ver;
+
+            var info = new ReleaseInfo();
+            info.TagName = tag;
+            info.Version = VersionHelper.Normalize(ver);
+            info.Name = ExtractJsonStr(json, "name");
+            info.Body = ExtractJsonStr(json, "body");
+            info.HtmlUrl = ExtractJsonStr(json, "html_url");
+            info.AssetName = ExtractJsonStr(json, "asset_name");
+            info.DownloadUrl = ExtractJsonStr(json, "download_url");
+            if (string.IsNullOrEmpty(info.HtmlUrl))
+                info.HtmlUrl = "https://github.com/" + Repo + "/releases/tag/" + tag;
+            if (string.IsNullOrEmpty(info.AssetName))
+                info.AssetName = "WickedInsightMod-" + tag + ".zip";
+            if (string.IsNullOrEmpty(info.DownloadUrl))
+                info.DownloadUrl = "https://github.com/" + Repo + "/releases/download/" + tag + "/" + info.AssetName;
+            return info;
+        }
+
+        private static ReleaseInfo FetchViaRedirect(out string error)
         {
             error = null;
             try
             {
-                var req = (HttpWebRequest)WebRequest.Create(LatestApiUrl);
-                req.Method = "GET";
-                req.UserAgent = "WickedInsightUpdater/1.0 (Maomao-Gemini)";
-                req.Accept = "application/vnd.github+json";
+                var req = (HttpWebRequest)WebRequest.Create(LatestRedirectUrl);
+                req.Method = "HEAD";
+                req.UserAgent = "WickedInsightUpdater/1.2 (Maomao-Gemini)";
                 req.Timeout = 10000;
                 req.ReadWriteTimeout = 10000;
-
+                req.AllowAutoRedirect = true;
                 using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                 {
-                    string json = sr.ReadToEnd();
-                    return ParseReleaseJson(json);
-                }
-            }
-            catch (WebException we)
-            {
-                if (we.Response != null)
-                {
-                    var hr = we.Response as HttpWebResponse;
-                    if (hr != null && (int)hr.StatusCode == 404)
+                    string finalUrl = resp.ResponseUri != null ? resp.ResponseUri.ToString() : "";
+                    var m = Regex.Match(finalUrl, @"/releases/tag/([^/?#]+)", RegexOptions.IgnoreCase);
+                    if (m.Success)
                     {
-                        error = "GitHub 仓库暂无正式 Release 发布版本。";
-                        return null;
+                        string tag = Uri.UnescapeDataString(m.Groups[1].Value).Trim();
+                        string ver = VersionHelper.Normalize(tag);
+                        if (!string.IsNullOrEmpty(ver) && ver != "0.0.0")
+                        {
+                            return new ReleaseInfo
+                            {
+                                TagName = tag,
+                                Version = ver,
+                                Name = "最新版本 " + tag,
+                                Body = "已通过 GitHub Releases 官方页面检测到最新版本 " + tag + "。\n点击下方【立即下载并更新】即可自动完成升级。",
+                                HtmlUrl = finalUrl,
+                                AssetName = "WickedInsightMod-" + tag + ".zip",
+                                DownloadUrl = "https://github.com/" + Repo + "/releases/download/" + tag + "/WickedInsightMod-" + tag + ".zip"
+                            };
+                        }
                     }
                 }
-                error = "连接 GitHub 检查更新失败：" + we.Message;
+                error = "未从 Releases 页面识别到版本号";
                 return null;
             }
             catch (Exception ex)
             {
-                error = "检查更新异常：" + ex.Message;
+                error = ex.Message;
                 return null;
             }
+        }
+
+        public static ReleaseInfo FetchLatest(out string error)
+        {
+            error = null;
+            var errs = new List<string>();
+            string finalUrl, e;
+
+            // Source 1: jsDelivr global CDN (zero rate-limit, works cleanly in CN without VPN!)
+            string txt = HttpGetText(JsDelivrManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 7000, out finalUrl, out e);
+            if (!string.IsNullOrEmpty(txt))
+            {
+                var info = ParseManifestJson(txt);
+                if (info != null) return info;
+            }
+            else if (!string.IsNullOrEmpty(e)) errs.Add("CDN:" + e);
+
+            // Source 2: raw.githubusercontent.com (zero rate-limit, instant commit propagation)
+            txt = HttpGetText(RawManifestUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 8000, out finalUrl, out e);
+            if (!string.IsNullOrEmpty(txt))
+            {
+                var info = ParseManifestJson(txt);
+                if (info != null) return info;
+            }
+            else if (!string.IsNullOrEmpty(e)) errs.Add("Raw:" + e);
+
+            // Source 3: GitHub Releases /latest 302 redirect (zero API rate-limit)
+            var redirInfo = FetchViaRedirect(out e);
+            if (redirInfo != null) return redirInfo;
+            if (!string.IsNullOrEmpty(e)) errs.Add("Web:" + e);
+
+            // Source 4: Official GitHub REST API (fallback when not rate-limited)
+            txt = HttpGetText(LatestApiUrl, 9000, out finalUrl, out e);
+            if (!string.IsNullOrEmpty(txt))
+            {
+                var apiInfo = ParseReleaseJson(txt);
+                if (apiInfo != null && !string.IsNullOrEmpty(apiInfo.Version) && apiInfo.Version != "0.0.0")
+                    return apiInfo;
+            }
+            else if (!string.IsNullOrEmpty(e)) errs.Add("API:" + e);
+
+            error = "所有更新检查通道均暂不可用：" + string.Join(" | ", errs.ToArray());
+            return null;
         }
 
         private static string ExtractJsonStr(string json, string key)
@@ -189,6 +295,7 @@ namespace WickedUpdater
             string[] candidates = new[]
             {
                 rawUrl,
+                "https://gh-proxy.org/" + rawUrl,
                 "https://ghfast.top/" + rawUrl,
                 "https://gh-proxy.com/" + rawUrl
             };
@@ -746,7 +853,7 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.2.1";
+            return "1.2.2";
         }
 
         private static void WriteUpdateStatusJson(string dir, string localVer, ReleaseInfo rel, string err)
@@ -802,12 +909,12 @@ namespace WickedUpdater
                         checkDone.Set();
                     });
 
-                    // Monitor the game for the critical 45-second startup window
+                    // Monitor the game for the critical 25-second startup window
                     Stopwatch sw = Stopwatch.StartNew();
                     bool crashedEarly = false;
                     int exitCode = 0;
 
-                    while (sw.ElapsedMilliseconds < 45000)
+                    while (sw.ElapsedMilliseconds < 25000)
                     {
                         try
                         {
@@ -815,8 +922,7 @@ namespace WickedUpdater
                             if (proc == null || proc.HasExited)
                             {
                                 try { exitCode = proc != null ? proc.ExitCode : -1; } catch { exitCode = -1; }
-                                // Exiting within 45s of launch (especially non-zero exit code) = startup crash!
-                                if (sw.ElapsedMilliseconds < 45000)
+                                if (sw.ElapsedMilliseconds < 25000)
                                 {
                                     crashedEarly = true;
                                 }
