@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -357,6 +358,65 @@ namespace WickedUpdater
         }
     }
 
+    static class NativeWin32
+    {
+        public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_SHOWWINDOW = 0x0040;
+        public const int SW_RESTORE = 9;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        public static extern bool BringWindowToTop(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll")]
+        public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+        public static void ForceTopMostAndActivate(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            try
+            {
+                ShowWindow(hwnd, SW_RESTORE);
+                IntPtr fg = GetForegroundWindow();
+                uint fgPid;
+                uint fgTid = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out fgPid) : 0;
+                uint curTid = GetCurrentThreadId();
+                bool attached = false;
+                if (fgTid != 0 && fgTid != curTid)
+                {
+                    attached = AttachThreadInput(curTid, fgTid, true);
+                }
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                BringWindowToTop(hwnd);
+                SetForegroundWindow(hwnd);
+                if (attached)
+                {
+                    AttachThreadInput(curTid, fgTid, false);
+                }
+            }
+            catch { }
+        }
+    }
+
     sealed class UpdaterForm : Form
     {
         private readonly string _appDir;
@@ -395,9 +455,33 @@ namespace WickedUpdater
             BackColor = Color.FromArgb(14, 18, 24);
             ForeColor = Color.FromArgb(232, 224, 206);
             Font = new Font("Microsoft YaHei UI", 9.5f);
-            TopMost = crashRecovery;
+            TopMost = true;
 
             BuildUi();
+
+            Shown += (s, e) =>
+            {
+                TopMost = true;
+                Activate();
+                BringToFront();
+                NativeWin32.ForceTopMostAndActivate(Handle);
+                // Re-assert HWND_TOPMOST briefly so fullscreen/borderless game or overlay never buries the updater
+                int pulses = 0;
+                var topTimer = new System.Windows.Forms.Timer { Interval = 400 };
+                topTimer.Tick += (ts, te) =>
+                {
+                    pulses++;
+                    if (IsDisposed || !Visible || pulses > 6)
+                    {
+                        topTimer.Stop();
+                        topTimer.Dispose();
+                        return;
+                    }
+                    NativeWin32.SetWindowPos(Handle, NativeWin32.HWND_TOPMOST, 0, 0, 0, 0,
+                        NativeWin32.SWP_NOMOVE | NativeWin32.SWP_NOSIZE | NativeWin32.SWP_SHOWWINDOW);
+                };
+                topTimer.Start();
+            };
 
             Load += (s, e) =>
             {
@@ -853,7 +937,35 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.2.2";
+            return "1.2.3";
+        }
+
+        private static void RunSingleInstanceUi(string appDir, string localVer, int gamePid, bool crashRecovery, ReleaseInfo preloaded, string preError)
+        {
+            bool createdUi;
+            using (var uiMtx = new Mutex(true, "Local\\WickedInsightUpdaterUI", out createdUi))
+            {
+                if (!createdUi)
+                {
+                    // Another updater window is already open: bring it to the absolute front instead of spawning duplicates!
+                    try
+                    {
+                        int myPid = Process.GetCurrentProcess().Id;
+                        foreach (var p in Process.GetProcessesByName("WickedUpdater"))
+                        {
+                            if (p.Id == myPid) continue;
+                            if (p.MainWindowHandle != IntPtr.Zero)
+                            {
+                                NativeWin32.ForceTopMostAndActivate(p.MainWindowHandle);
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                    return;
+                }
+                Application.Run(new UpdaterForm(appDir, localVer, gamePid, crashRecovery, preloaded, preError));
+            }
         }
 
         private static void WriteUpdateStatusJson(string dir, string localVer, ReleaseInfo rel, string err)
@@ -943,21 +1055,21 @@ namespace WickedUpdater
                     if (crashedEarly)
                     {
                         // Keep updater process alive and open Crash Recovery + Auto-Update window!
-                        Application.Run(new UpdaterForm(appDir, localVer, gamePid, true, rel, err));
+                        RunSingleInstanceUi(appDir, localVer, gamePid, true, rel, err);
                         return;
                     }
 
                     // Game launched cleanly! If a newer version exists on GitHub, prompt user once.
                     if (rel != null && VersionHelper.IsNewer(rel.Version, localVer))
                     {
-                        Application.Run(new UpdaterForm(appDir, localVer, gamePid, false, rel, err));
+                        RunSingleInstanceUi(appDir, localVer, gamePid, false, rel, err);
                     }
                     return;
                 }
             }
 
             // Manual / --apply launch
-            Application.Run(new UpdaterForm(appDir, localVer, gamePid, false, null, null));
+            RunSingleInstanceUi(appDir, localVer, gamePid, false, null, null);
         }
     }
 }

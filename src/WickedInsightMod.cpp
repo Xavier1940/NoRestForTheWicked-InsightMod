@@ -7470,7 +7470,7 @@ static std::string BuildStatusJson() {
         "{\"ready\":%s,\"inWorld\":%s,\"heroEntity\":\"%llu\",\"insightMultiplier\":%.1f,"
         "\"bossHpMultiplier\":%.2f,\"enemyHpMultiplier\":%.2f,\"summonedCount\":%d,"
         "\"itemCount\":%zu,\"enchantCount\":%zu,\"localizedDone\":%d,\"localizedTotal\":%d,"
-        "\"version\":\"1.2.2\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
+        "\"version\":\"1.2.3\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
         g_catalogScanned ? "true" : "false",
         inWorld ? "true" : "false",
         (unsigned long long)hero,

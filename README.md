@@ -32,11 +32,11 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.2.2） | 适用场景 |
+| 模块 | 压缩包下载（v1.2.3） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.2.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedInsightMod-v1.2.2.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.2.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedDifficultyLock-v1.2.2.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.2.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.2/WickedInfiniteLives-v1.2.2.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.3.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedInsightMod-v1.2.3.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.3.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedDifficultyLock-v1.2.3.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.3.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedInfiniteLives-v1.2.3.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
 > 💡 **多 Mod 长期无冲突兼容（`hid.dll` 通用加载架构）**：
 > - 本套件使用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
@@ -45,7 +45,12 @@
 
 ---
 
-## 🆕 v1.2.2 更新亮点
+## 🆕 v1.2.3 更新亮点
+
+- **更新弹窗强制最顶层显示（绝不被游戏或悬浮层遮挡）**：`WickedUpdater.exe` 改用 Win32 `HWND_TOPMOST` + 跨线程焦点抢占强制置顶，并在游戏内 F7 面板点击「立即自动更新」时自动隐藏悬浮层让路。
+- **单实例防重复弹窗**：重复点击更新按钮时不再弹出多个窗口，而是直接把已打开的更新窗口置顶激活到最前方。
+
+### 历史更新（v1.2.2）
 
 - **自动更新升级为「四源零限流引擎」**：彻底摆脱 GitHub 未认证 API（`api.github.com` 60 次/小时）在共享 IP / VPN 节点下触发 `403 rate limit exceeded` 的问题！`WickedUpdater.exe` 与游戏内面板统一改用 **jsDelivr 全球免翻墙 CDN → `raw.githubusercontent.com/main/latest.json` → GitHub Releases 302 重定向 → GitHub API** 四级自动回退链，并缩短正常启动更新提醒窗口至 25 秒、新增 `gh-proxy.org` 加速下载线路。
 

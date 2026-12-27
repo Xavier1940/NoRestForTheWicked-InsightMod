@@ -766,7 +766,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.2</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.3</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -3696,7 +3696,7 @@ function openConfirmModal({ title, message, confirmText = '确定', danger = fal
 // ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.2.2';
+const LOCAL_MOD_VERSION = '1.2.3';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {
@@ -3713,6 +3713,10 @@ async function launchStandaloneUpdater() {
     const r = await fetch(API + '/api/launch-updater', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const d = await r.json();
     showToast(d.message || (d.ok ? '已启动独立更新程序' : '启动更新程序失败'), !d.ok);
+    if (d.ok) {
+      // Auto-hide the F7 overlay so the always-on-top updater window is immediately visible above the game
+      setTimeout(() => { try { postNative({ type: 'hide' }); } catch {} }, 180);
+    }
   } catch {
     showToast('启动更新程序失败：可直接双击游戏根目录的「检查更新.bat」', true);
   }
