@@ -17,14 +17,14 @@
 > ### ⚠️ 使用前必读声明（请务必仔细阅读！）
 >
 > 1. **仅为测试版（PTR）游戏提供修改功能**：本工具集面向 Steam《恶意不息》实验性测试分支（PTR）开发与适配，**不保证兼容正式版**；游戏后续热更或大版本更新后如遇不兼容，可通过内置**自动更新与崩溃自救进程**一键升级或临时禁用。
-> 2. **使用前强烈建议先备份存档**：修改装备、召唤 Boss 或动态调整瘟疫等级前，请务必备份你的存档文件夹：
+> 2. **使用前强烈建议先备份存档**：修改装备、人物等级、货币、召唤 Boss 或动态调整瘟疫等级前，请务必备份你的存档文件夹：
 >    ```text
 >    %USERPROFILE%\AppData\LocalLow\Moon Studios\NoRestForTheWicked\DataStore\
 >    ```
 > 3. **联机国度无法直接使用主修改器**：在多人联机国度内刷取物品或修改数据，会因为主机与客机状态不同步触发**回档或重连**。
 >    - ✅ **正确玩法**：先在 **单人国度** 刷取所需装备/材料并正常返回主菜单保存，再把角色带入 **联机国度** 与朋友同玩！
 >    - ✅ 本仓库另附的两个轻量化联机补丁（**联机最高难度锁定补丁** & **联机瘟疫无限命数补丁**）专为联机设计，房主与队友同时安装即可零不同步。
-> 4. **游戏内预设套装仅为 AI 脑测，并非版本最强**：内置的 6 套终局预设 BD 仅作为体验与构筑思路参考，并非实战最优解，欢迎按个人习惯自由调整。
+> 4. **游戏内预设套装仅为 AI 脑测，并非版本最强**：内置的 6 套预设 BD 均已按原版 PTR 合法规则（`Lv.11` / 单紫词条 / 0 宝石附魔装 / ≤4 次升华）重新校准，仅作为体验与构筑思路参考，并非实战最优解，欢迎按个人习惯自由调整。
 
 ---
 
@@ -32,17 +32,29 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.1.0） | 适用场景 |
+| 模块 | 压缩包下载（v1.2.0） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.1.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedInsightMod-v1.1.0.zip) | **单人国度**刷装备、洗词条、调难度/瘟疫、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.1.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedDifficultyLock-v1.1.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.1.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedInfiniteLives-v1.1.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.0/WickedInsightMod-v1.2.0.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.0/WickedDifficultyLock-v1.2.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.0/WickedInfiniteLives-v1.2.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
-> 💡 **多 Mod 长期无冲突兼容（v1.1.0 架构升级）**：
-> - 本套件已全面改用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
+> 💡 **多 Mod 长期无冲突兼容（`hid.dll` 通用加载架构）**：
+> - 本套件使用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
 > - **彻底释放 `version.dll`**：与 [**nrfw-zh 简繁汉化补丁**](https://github.com/Venompool888/nrfw-zh)（`version.dll`）、**MelonLoader**（`version.dll`）、**BepInEx**（`winhttp.dll`）、**ReShade / Special K**（`dxgi.dll` / `d3d11.dll` / `winmm.dll`）**100% 原生共存、互不覆盖**！
 > - 同时内置可选链式加载（如未来遇到其他使用 `hid.dll` 的 Mod，将其重命名为 `hid_chain.dll` 放同目录即可自动链式共存）。
-> - 从 `v1.0.0` 自动升级到 `v1.1.0` 时，`WickedUpdater.exe` 会智能识别并仅清理本修改器自己的旧版 `version.dll`，**绝不误删第三方汉化补丁的 `version.dll`**！
+
+---
+
+## 🆕 v1.2.0 更新亮点
+
+- **新增角色等级与货币修改**：支持在游戏当前开放上限（如 `1 ~ 30` 级）内自由**升/降人物等级**，并支持**金币 / 银币 / 铜币**精准设定与增减。
+- **全面修复 BD 保存失焦与改名弹窗**：
+  - 修复保存当前 BD 时命名输入框不到 1 秒失去焦点的问题；
+  - 彻底移除违和的系统原生弹窗（`127.0.0.1:19835 显示`），全部替换为统一暗金风格内置模态框，并修复已保存 BD 改名/改备注即时生效。
+- **原版合法预设校准 + 锻造工坊超模提醒**：
+  - 全部 6 套内置预设下调至原版 PTR 合法规则（`Lv.11` 铁匠上限、附魔装 0 宝石槽、紫装最多 1 条紫色特质词条、单件总升华 ≤ 4 次）；
+  - 手动锻造时实时检测超模组合（等级 > 11、蓝/紫装带宝石槽、多紫词条、总升华 > 4 次等），给出清晰的非阻塞提醒但不妨碍玩家自由生成。
+- **完善开发者 / AI 无缝交接文档**：新增 [`ARCHITECTURE.md`](ARCHITECTURE.md)（完整源码行号地图、HTTP API 契约与底层规则）与 [`AGENTS.md`](AGENTS.md)（快速接手指南）。
 
 ---
 
@@ -51,15 +63,15 @@
 ### 1. 内置图鉴与锻造修改器（`WickedInsightMod`）
 - **100% 动态 IL2CPP 反射适配**：热更抗性极强，减少游戏小更新导致的失效风险。
 - **游戏内悬浮面板（`F7` / `Home`）**：基于 Edge WebView2 无边框悬浮层，打开时自动阻止鼠标键盘穿透到游戏；精简系统也可直接通过浏览器访问 `http://127.0.0.1:19835`。
-- **24 职业洞察直领**：实时读取全部 24 职业洞察值，支持给当前职业 / 指定职业 / 全职业自定义发放。
+- **角色等级、货币与 24 职业洞察直领**：在开放上限内自由升降人物等级，自由设定或增减金/银/铜币，实时读取并自定义发放 24 职业洞察值。
 - **全物品中英文双语图鉴 & 锻造工坊**：
   - 武器按六大阵营 × 24 职业归类，防具支持按布甲/皮甲/锁甲/板甲与套装浏览并一键整套掉落；
   - 支持中英文双语检索（可直接搜索游戏内未汉化的 Boss 信物等英文道具名，内置芬利 Boss 兑换材料快捷筛选）；
-  - 自由定制装备等级、品质（白/蓝/紫）、特质（Facet）、附魔词条（Roll 品质 + 0~3★ 升华）、1~4 宝石孔位与融合链接，支持「掉落脚下光点」或「直接放入背包」。
+  - 自由定制装备等级、品质（白/蓝/紫）、特质（Facet）、附魔词条（Roll 品质 + 0~3★ 升华）、0~4 宝石孔位与融合链接，内置原版合法性实时提醒（非阻塞），支持「掉落脚下光点」或「直接放入背包」。
 - **动态国度难度 & 瘟疫等级修改**：无需反复献祭，实时调整国度难度、区域瘟疫规模（1~3 级）及世界全局瘟疫等级。
 - **独立敌人血量倍率 & Boss 血量倍率**：普通敌人与 Boss 血量倍率分开计算、互不叠加，支持自定义任意倍率。
 - **随地召唤 Boss（最高 Lv.60 + 防坏档消除）**：任意地点直接召唤已注册 Boss/敌人，保留原版 Boss 血条，并内置**一键安全消除召唤 Boss**防止卡死或坏档。
-- **完整 BD 快照存盘 & 6 套 AI 脑测预设**：一键保存/复原当前全身配装、宝石、符文、特质与塞利姆核心至 `WickedBuilds.json`（更新修改器时自动保留不覆盖）。
+- **完整 BD 快照存盘 & 6 套原版合法预设**：一键保存/改名/删除/复原当前全身配装、宝石、符文、特质与塞利姆核心至 `WickedBuilds.json`（更新修改器时自动保留不覆盖）。
 
 ### 2. 自动更新检查 & 崩溃自救更新进程（`WickedUpdater.exe`）
 - **启动自动检查更新**：每次启动游戏时，`hid.dll` 会抢在加载修改器核心之前，先拉起独立的 `WickedUpdater.exe` 守护进程，并在后台检查 GitHub Releases 最新版本。
@@ -81,20 +93,24 @@
 
 1. **退出游戏**，并建议先备份存档目录（见顶部注意事项）。
 2. 在 Steam 右键《恶意不息》→ **管理 → 浏览本地文件**，打开游戏根目录（能看到 `NoRestForTheWicked.exe`）。
-3. 将下载的压缩包内全部文件解压复制到游戏根目录（v1.1.0 使用 `hid.dll`，不会覆盖汉化补丁的 `version.dll`；若曾安装本修改器旧版 `v1.0.0`，请删除旧的 `version.dll` 或直接运行 `检查更新.bat` 自动无损迁移）。
+3. 将下载的压缩包内全部文件解压复制到游戏根目录（使用 `hid.dll`，不会覆盖汉化补丁的 `version.dll`；若曾安装本修改器旧版 `v1.0.0`，请删除旧的 `version.dll` 或直接运行 `检查更新.bat` 自动无损迁移）。
 4. 启动游戏：
    - **主修改器**：进入单人国度后按 **`F7`** 或 **`Home`** 呼出面板；想切换纯净原版联机时退出游戏双击 **`开关修改器.bat`** 即可。
    - **联机补丁**：房主和队友各自复制进游戏根目录即可自动生效（可查看生成的 `.log` 确认注入状态）。
 
 ---
 
-## 🛠️ 从源码编译（开发者）
+## 🛠️ 从源码编译 & 开发者文档
 
-项目所有核心源码均位于 [`src/`](src/) 目录：
-- `src/hid_proxy.cpp` & `src/hid.def` — `hid.dll` 无冲突通用代理加载器 + 崩溃守护进程拉起器（不占用 `version.dll` / `winhttp.dll` / `dxgi.dll`）
+想二开、适配新版本或交给其他 AI 协助优化？请直接阅读：
+- 📘 **[`ARCHITECTURE.md`](ARCHITECTURE.md)** — 运行时架构、线程/Hook 模型、完整源码行号地图、全部 HTTP API 契约与底层规则
+- 🤖 **[`AGENTS.md`](AGENTS.md)** — AI Agent / 开发者快速接手指南、编译命令、红线约束与发版清单
+
+项目核心源码均位于 [`src/`](src/) 目录：
+- `src/hid_proxy.cpp` & `src/hid.def` — `hid.dll` 无冲突通用代理加载器 + 崩溃守护进程拉起器
 - `src/WickedInsightMod.cpp` — 核心 IL2CPP 动态反射注入与本地 HTTP API (`127.0.0.1:19835`)
 - `src/WickedTrainerOverlay.cs` — Edge WebView2 无边框游戏内悬浮面板
-- `src/WickedTrainerUI.html` — 修改器前端单页界面（含 GitHub 自动更新检测横幅）
+- `src/WickedTrainerUI.html` — 修改器前端单页界面（含内置暗金弹窗、超模提示与 GitHub 自动更新横幅）
 - `src/WickedUpdater.cs` — 独立自动更新与启动崩溃自救程序 (`WickedUpdater.exe`)
 - `src/WickedDifficultyLock.cpp` — 联机最高难度锁定补丁
 - `src/WickedInfiniteLives.cpp` — 联机瘟疫无限命数补丁

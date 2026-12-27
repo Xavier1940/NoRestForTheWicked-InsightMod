@@ -703,6 +703,49 @@
   ::-webkit-scrollbar-track { background: rgba(0,0,0,0.25); }
   ::-webkit-scrollbar-thumb { background: rgba(188, 155, 98, 0.28); }
   ::-webkit-scrollbar-thumb:hover { background: rgba(216, 186, 124, 0.55); }
+/* Unified In-App Modal (replaces native browser prompt/confirm) */
+.wicked-modal-backdrop {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(4, 7, 10, 0.78);
+  backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center;
+}
+.wicked-modal-backdrop.open { display: flex; }
+.wicked-modal-card {
+  width: 440px; max-width: calc(100vw - 32px);
+  background: linear-gradient(180deg, #151c24 0%, #0d1218 100%);
+  border: 1px solid rgba(216, 186, 124, 0.45);
+  border-radius: 8px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(240, 217, 163, 0.14);
+  padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.wicked-modal-title {
+  font-family: var(--font-serif); font-size: 15px; font-weight: 700;
+  color: var(--brass-hi); letter-spacing: 0.4px;
+}
+.wicked-modal-desc {
+  font-size: 12.5px; color: var(--ivory-dim); line-height: 1.55;
+}
+.wicked-modal-field {
+  display: flex; flex-direction: column; gap: 5px;
+}
+.wicked-modal-field label {
+  font-size: 11.5px; color: var(--ivory-dim);
+}
+.wicked-modal-actions {
+  display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;
+}
+.forge-legality-box {
+  border-radius: 5px; padding: 8px 10px; font-size: 11.5px; line-height: 1.5;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.forge-legality-box.ok {
+  background: rgba(34, 96, 68, 0.18); border: 1px solid rgba(88, 198, 140, 0.35); color: #9ce6be;
+}
+.forge-legality-box.warn {
+  background: rgba(150, 92, 24, 0.22); border: 1px solid rgba(235, 174, 78, 0.55); color: #f6d394;
+}
 </style>
 </head>
 <body>
@@ -723,7 +766,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.1.0</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.0</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -966,6 +1009,12 @@ let selectedBuildRef = null; // { kind: 'live'|'custom'|'preset', id: string }
 let bdCaptureName = '';
 let bdCaptureDesc = '';
 let bdApplyBusy = false;
+
+let playerProfileState = { inWorld: false, level: 0, levelCap: 30, totalCopper: -1, gold: 0, silver: 0, copper: 0, crucibleCurrency: 0, canReadGold: false, canModifyGold: false, canModifyLevel: false };
+let profileLevelDraft = '';
+let profileGoldDraft = '';
+let profileSilverDraft = '';
+let profileCopperDraft = '';
 
 let activeCat = 'weapon';
 let weaponFactionFilter = 0;
@@ -1344,6 +1393,7 @@ async function pollStatus() {
     fetchClassInsightState();
     if (st.inWorld) fetchBossListState(false);
     if (activeCat === 'build_loadouts' || buildsState.presets.length === 0) fetchBuildsState(false);
+    if (activeCat === 'class_insight') fetchPlayerProfileState(false);
 
     const dot = document.getElementById('statusDot');
     const txt = document.getElementById('statusText');
@@ -1455,6 +1505,7 @@ function renderSidebar() {
       activeCat = b.dataset.cat; renderLimit = 140;
       if (activeCat === 'boss_summon') fetchBossListState(false);
       if (activeCat === 'build_loadouts') fetchBuildsState(false);
+      if (activeCat === 'class_insight') fetchPlayerProfileState(false);
       renderSidebar(); renderCenter();
     });
   });
@@ -1661,9 +1712,72 @@ function getFilteredItems() {
   });
 }
 
+async function fetchPlayerProfileState(notify = false) {
+  try {
+    const r = await fetch(API + '/api/player-profile');
+    const d = await r.json();
+    if (d && d.ok) {
+      const prevSig = `${playerProfileState.inWorld}|${playerProfileState.level}|${playerProfileState.levelCap}|${playerProfileState.totalCopper}`;
+      playerProfileState = d;
+      const nextSig = `${d.inWorld}|${d.level}|${d.levelCap}|${d.totalCopper}`;
+      const ae = document.activeElement;
+      const typingInProfile = ae && (ae.id === 'profLevelInput' || ae.id === 'profGoldInput' || ae.id === 'profSilverInput' || ae.id === 'profCopperInput' || ae.id === 'plagueGlobalInput' || ae.id === 'ciAmountInput');
+      if (activeCat === 'class_insight' && prevSig !== nextSig && !typingInProfile) {
+        renderCenter();
+      } else if (activeCat === 'class_insight') {
+        const lp = document.getElementById('profLivePill');
+        if (lp) lp.textContent = d.inWorld ? `◆ 当前：Lv.${d.level || '?'} / 上限 Lv.${d.levelCap || 30} ｜ ${d.canReadGold ? `${d.gold} 金 ${d.silver} 银 ${d.copper} 铜` : '待同步货币'}` : '◆ 请先进入游戏世界';
+      }
+      if (notify) showToast('已同步角色等级与货币');
+    }
+  } catch {
+    if (notify) showToast('读取角色等级/货币失败', true);
+  }
+}
+
+async function applyPlayerLevelNow(lvl) {
+  const cap = playerProfileState.levelCap || 30;
+  const clamped = Math.max(1, Math.min(cap, parseInt(lvl, 10) || 1));
+  try {
+    const r = await fetch(API + '/api/player-level', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level: clamped })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? `已设为 Lv.${clamped}` : '等级修改失败'), !d.ok);
+    if (d.ok) {
+      profileLevelDraft = String(clamped);
+      await fetchPlayerProfileState(false);
+      renderCenter();
+    }
+  } catch {
+    showToast('请求失败：请确认游戏正在运行', true);
+  }
+}
+
+async function applyPlayerCurrencyNow(mode, gold, silver, copper) {
+  const g = Math.max(0, Math.min(99999, parseInt(gold, 10) || 0));
+  const s = Math.max(0, Math.min(9999, parseInt(silver, 10) || 0));
+  const c = Math.max(0, Math.min(9999, parseInt(copper, 10) || 0));
+  try {
+    const r = await fetch(API + '/api/player-currency', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, gold: g, silver: s, copper: c })
+    });
+    const d = await r.json();
+    showToast(d.message || (d.ok ? '货币已修改' : '货币修改失败'), !d.ok);
+    if (d.ok) {
+      await fetchPlayerProfileState(false);
+      renderCenter();
+    }
+  } catch {
+    showToast('请求失败：请确认游戏正在运行', true);
+  }
+}
+
 function renderClassInsightPanel(box) {
   document.getElementById('subPanelHost').innerHTML = '';
-  document.getElementById('resultCount').textContent = '6 阵营 · 24 职业';
+  document.getElementById('resultCount').textContent = '角色 · 难度 · 瘟疫 · 24职业';
   box.className = 'item-list sets-mode';
 
   const curCid = classInsightState.currentClass || 0;
@@ -1682,7 +1796,39 @@ function renderClassInsightPanel(box) {
     ? formatRealmDiffName(curDiffObj.name, curDiffObj.val, rdLevels.indexOf(curDiffObj), rdLevels.length)
     : (realmDiffState.inWorld ? `档位 ${realmDiffState.current}` : '请先进入目标国度');
 
+  const pCap = playerProfileState.levelCap || 30;
+  const pLvlVal = profileLevelDraft !== '' ? profileLevelDraft : String(playerProfileState.level || pCap);
+  const pGoldVal = profileGoldDraft !== '' ? profileGoldDraft : String(playerProfileState.canReadGold ? playerProfileState.gold : 100);
+  const pSilverVal = profileSilverDraft !== '' ? profileSilverDraft : String(playerProfileState.canReadGold ? playerProfileState.silver : 0);
+  const pCopperVal = profileCopperDraft !== '' ? profileCopperDraft : String(playerProfileState.canReadGold ? playerProfileState.copper : 0);
+
   let html = `<div class="ci-workspace">
+    <div class="ci-control-card">
+      <div class="ci-head">
+        <div class="ci-title">角色等级 &amp; 货币 · 实时调整</div>
+        <div class="ci-target-pill" id="profLivePill">${playerProfileState.inWorld
+          ? `◆ 当前：Lv.${playerProfileState.level || '?'} / 上限 Lv.${pCap} ｜ ${playerProfileState.canReadGold ? `${playerProfileState.gold} 金 ${playerProfileState.silver} 银 ${playerProfileState.copper} 铜` : '已就绪'}`
+          : '◆ 请先进入游戏世界'}</div>
+      </div>
+      <div class="ci-form-row" style="gap:8px;flex-wrap:wrap">
+        <span style="font-family:var(--font-serif);font-size:12.5px;color:var(--ivory-dim)">角色等级（可升可降，上限 Lv.${pCap}）：</span>
+        <input type="number" id="profLevelInput" min="1" max="${pCap}" value="${escapeHtml(pLvlVal)}" style="width:68px;height:30px;background:#070b0e;color:var(--brass-hi);border:1px solid var(--brass-line);padding:0 8px;font-size:13px;font-weight:700;border-radius:3px">
+        <button class="btn btn-primary" id="btnSetPlayerLvl" style="height:30px;padding:0 14px;flex:0 0 auto;font-size:12px">设置等级</button>
+        ${[1, 10, 15, 21, pCap].map(lv => `<button class="chip-btn ${playerProfileState.level === lv ? 'active' : ''}" data-quickplvl="${lv}">Lv.${lv}${lv === pCap ? ' 满级' : ''}</button>`).join('')}
+      </div>
+      <div class="ci-form-row" style="gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid rgba(186,154,100,.14)">
+        <span style="font-family:var(--font-serif);font-size:12.5px;color:var(--ivory-dim)">角色货币：</span>
+        <input type="number" id="profGoldInput" min="0" max="99999" value="${escapeHtml(pGoldVal)}" style="width:72px;height:28px;background:#070b0e;color:#f3d27a;border:1px solid var(--brass-line);padding:0 6px;font-size:12.5px;border-radius:3px"><span style="font-size:12px;color:#f3d27a">金</span>
+        <input type="number" id="profSilverInput" min="0" max="99" value="${escapeHtml(pSilverVal)}" style="width:56px;height:28px;background:#070b0e;color:#d6e0ea;border:1px solid var(--brass-line);padding:0 6px;font-size:12.5px;border-radius:3px"><span style="font-size:12px;color:#d6e0ea">银</span>
+        <input type="number" id="profCopperInput" min="0" max="99" value="${escapeHtml(pCopperVal)}" style="width:56px;height:28px;background:#070b0e;color:#d99a74;border:1px solid var(--brass-line);padding:0 6px;font-size:12.5px;border-radius:3px"><span style="font-size:12px;color:#d99a74">铜</span>
+        <button class="btn btn-primary" id="btnSetCurrency" style="height:28px;padding:0 12px;flex:0 0 auto;font-size:12px">设为该数额</button>
+        <button class="btn btn-secondary" id="btnAddCurrency" style="height:28px;padding:0 12px;flex:0 0 auto;font-size:12px">增加该数额</button>
+        <button class="chip-btn" data-addgold="10">+10金</button>
+        <button class="chip-btn" data-addgold="100">+100金</button>
+        <button class="chip-btn" data-addgold="1000">+1000金</button>
+      </div>
+    </div>
+
     <div class="ci-control-card">
       <div class="ci-head">
         <div class="ci-title">国度难度 · 底层强制切换</div>
@@ -1783,6 +1929,30 @@ function renderClassInsightPanel(box) {
   }
   html += `</div></div></div>`;
   box.innerHTML = html;
+
+  const pLvlIn = document.getElementById('profLevelInput');
+  const pGIn = document.getElementById('profGoldInput');
+  const pSIn = document.getElementById('profSilverInput');
+  const pCIn = document.getElementById('profCopperInput');
+  if (pLvlIn) {
+    pLvlIn.addEventListener('input', () => { profileLevelDraft = pLvlIn.value; });
+    pLvlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyPlayerLevelNow(pLvlIn.value); });
+  }
+  if (pGIn) pGIn.addEventListener('input', () => { profileGoldDraft = pGIn.value; });
+  if (pSIn) pSIn.addEventListener('input', () => { profileSilverDraft = pSIn.value; });
+  if (pCIn) pCIn.addEventListener('input', () => { profileCopperDraft = pCIn.value; });
+  const btnSetPL = document.getElementById('btnSetPlayerLvl');
+  if (btnSetPL && pLvlIn) btnSetPL.addEventListener('click', () => applyPlayerLevelNow(pLvlIn.value));
+  box.querySelectorAll('[data-quickplvl]').forEach(b => {
+    b.addEventListener('click', () => applyPlayerLevelNow(Number(b.dataset.quickplvl)));
+  });
+  const btnSetCur = document.getElementById('btnSetCurrency');
+  if (btnSetCur) btnSetCur.addEventListener('click', () => applyPlayerCurrencyNow('set', pGIn.value, pSIn.value, pCIn.value));
+  const btnAddCur = document.getElementById('btnAddCurrency');
+  if (btnAddCur) btnAddCur.addEventListener('click', () => applyPlayerCurrencyNow('add', pGIn.value, pSIn.value, pCIn.value));
+  box.querySelectorAll('[data-addgold]').forEach(b => {
+    b.addEventListener('click', () => applyPlayerCurrencyNow('add', Number(b.dataset.addgold), 0, 0));
+  });
 
   box.querySelectorAll('[data-setdiff]').forEach(b => {
     b.addEventListener('click', () => setRealmDifficulty(Number(b.dataset.setdiff)));
@@ -2148,20 +2318,33 @@ async function fetchBuildsState(notify = false) {
     const r = await fetch(API + '/api/builds');
     const d = await r.json();
     if (d && d.ok) {
-      const prevSig = `${(buildsState.custom||[]).length}|${(buildsState.presets||[]).length}|${buildsState.inWorld}|${buildsState.live ? (buildsState.live.equipment||[]).length : -1}`;
+      const makeCustomSig = (arr) => (arr || []).map(x => `${x.id}:${x.name}:${x.desc || ''}`).join('|');
+      const prevSig = `${makeCustomSig(buildsState.custom)}||${(buildsState.presets||[]).length}||${buildsState.inWorld}||${buildsState.live ? (buildsState.live.equipment||[]).length : -1}`;
       buildsState = d;
-      const nextSig = `${(d.custom||[]).length}|${(d.presets||[]).length}|${d.inWorld}|${d.live ? (d.live.equipment||[]).length : -1}`;
+      const nextSig = `${makeCustomSig(d.custom)}||${(d.presets||[]).length}||${d.inWorld}||${d.live ? (d.live.equipment||[]).length : -1}`;
       if (prevSig !== nextSig) renderSidebar();
       if (activeCat === 'build_loadouts') {
-        renderCenter();
-        const curObj = getSelectedBuildObject();
-        if (curObj) renderBuildInspector(curObj, selectedBuildRef.kind);
-        else if ((d.presets || []).length > 0 && !selectedBuildRef) {
-          selectedBuildRef = { kind: 'preset', id: d.presets[0].id };
-          renderBuildInspector(d.presets[0], 'preset');
+        const ae = document.activeElement;
+        const isTypingBd = ae && (ae.id === 'bdNameInput' || ae.id === 'bdDescInput' || ae.closest('#wickedModalBackdrop'));
+        if (!isTypingBd && (prevSig !== nextSig || notify || !document.getElementById('bdNameInput'))) {
+          renderCenter();
+          const curObj = getSelectedBuildObject();
+          if (curObj) renderBuildInspector(curObj, selectedBuildRef.kind);
+          else if ((d.presets || []).length > 0 && !selectedBuildRef) {
+            selectedBuildRef = { kind: 'preset', id: d.presets[0].id };
+            renderBuildInspector(d.presets[0], 'preset');
+          }
+        } else {
+          // Preserve input focus! Only update the compact live summary line in-place
+          const sumEl = document.getElementById('bdLiveSummaryText');
+          if (sumEl) {
+            sumEl.textContent = d.inWorld && d.live
+              ? `当前穿戴：${summarizeBuildCompact(d.live)}（保存后永久写入游戏目录 WickedBuilds.json）`
+              : '请先进入游戏世界以实时读取当前角色穿戴并保存/一键换装（预设方案已可提前浏览）';
+          }
         }
       }
-      if (notify) showToast(`已同步 ${(d.custom||[]).length} 套自建 BD 与 ${(d.presets||[]).length} 套终局预设`);
+      if (notify) showToast(`已同步 ${(d.custom||[]).length} 套自建 BD 与 ${(d.presets||[]).length} 套预设`);
     }
   } catch {
     if (notify) showToast('读取 BD 配装库失败：请确认游戏正在运行', true);
@@ -2399,16 +2582,16 @@ function renderBuildInspector(b, kind) {
   if (btnDup) btnDup.addEventListener('click', () => duplicateBuildNow(b.id, b.name + ' (我的副本)'));
   const btnDel = document.getElementById('btnInsDelBd');
   if (btnDel) btnDel.addEventListener('click', () => {
-    if (confirm(`确定删除自定义 BD「${b.name}」吗？`)) deleteBuildNow(b.id);
+    openConfirmModal({
+      title: '删除自定义 BD',
+      message: `确定删除自定义 BD「${b.name}」吗？此操作将从 WickedBuilds.json 中移除该快照。`,
+      confirmText: '确认删除',
+      danger: true,
+      onConfirm: () => deleteBuildNow(b.id)
+    });
   });
   const btnEdit = document.getElementById('btnInsEditBd');
-  if (btnEdit) btnEdit.addEventListener('click', () => {
-    const nn = prompt('输入新的 BD 名称：', b.name);
-    if (nn === null) return;
-    const nd = prompt('输入新的 BD 备注（可留空）：', b.desc || '');
-    if (nd === null) return;
-    renameBuildNow(b.id, nn.trim() || b.name, nd.trim(), b.tags || '自建快照');
-  });
+  if (btnEdit) btnEdit.addEventListener('click', () => openBdEditModal(b));
 }
 
 function renderBuildsPanel(box) {
@@ -2422,7 +2605,7 @@ function renderBuildsPanel(box) {
       <div class="pill-row">
         <button class="pill ${buildsTabFilter === 'all' ? 'active' : ''}" data-bdt="all">全部 BD (${customList.length + presetList.length})</button>
         <button class="pill ${buildsTabFilter === 'custom' ? 'active' : ''}" data-bdt="custom">⭐ 我的自定义 BD (${customList.length})</button>
-        <button class="pill ${buildsTabFilter === 'presets' ? 'active' : ''}" data-bdt="presets" style="${buildsTabFilter === 'presets' ? '' : 'border-color:rgba(216,186,124,0.45);color:var(--r-gold)'}">🏆 内置 Lv.14 终局预设 (${presetList.length})</button>
+        <button class="pill ${buildsTabFilter === 'presets' ? 'active' : ''}" data-bdt="presets" style="${buildsTabFilter === 'presets' ? '' : 'border-color:rgba(216,186,124,0.45);color:var(--r-gold)'}">🏆 内置 Lv.11 合法预设 (${presetList.length})</button>
       </div>
       <div class="row" style="gap:6px">
         ${live ? `<button class="chip-btn" id="btnViewLiveBd">👁 查看当前穿戴详情</button>` : ''}
@@ -2434,7 +2617,7 @@ function renderBuildsPanel(box) {
       <input class="search-input" id="bdDescInput" style="flex:1;min-width:170px;height:30px;font-size:12px" placeholder="备注说明（可选）..." value="${escapeHtml(bdCaptureDesc)}">
       <button class="btn-primary" id="btnCaptureBd" style="height:30px;padding:0 14px;flex:0 0 auto;font-size:12px">📸 保存当前角色 BD</button>
     </div>
-    <div style="font-size:11px;color:${buildsState.inWorld ? 'var(--ivory-dim)' : 'var(--stone)'}">
+    <div id="bdLiveSummaryText" style="font-size:11px;color:${buildsState.inWorld ? 'var(--ivory-dim)' : 'var(--stone)'}">
       ${buildsState.inWorld && live
         ? `当前穿戴：${escapeHtml(summarizeBuildCompact(live))}（保存后永久写入游戏目录 WickedBuilds.json）`
         : '请先进入游戏世界以实时读取当前角色穿戴并保存/一键换装（预设方案已可提前浏览）'}
@@ -2505,11 +2688,11 @@ function renderBuildsPanel(box) {
 
   if (buildsTabFilter !== 'custom') {
     html += `<div style="font-family:var(--font-serif);font-size:13px;color:var(--r-gold);margin:6px 0 6px;display:flex;justify-content:space-between;align-items:center">
-      <span>🏆 内置 Lv.14 满配终局流派预设（30级可穿极限 · 100%满Roll · 3阶满升华 · 2槽融合）</span>
+      <span>🏆 内置 Lv.11 原版合法档预设（AI 脑测构筑参考 · 并非版本最强 · 遵循原版 4 升华与孔位规则）</span>
       <span style="font-size:11px;color:var(--stone)">${showPresets.length} 套</span>
     </div>`;
     if (showPresets.length === 0) {
-      html += `<div class="panel-card" style="text-align:center;color:var(--stone);padding:24px;font-size:12px">正在从圣城全物品图鉴合成 Lv.14 满配预设方案，请稍候 1~2 秒后点右上角刷新...</div>`;
+      html += `<div class="panel-card" style="text-align:center;color:var(--stone);padding:24px;font-size:12px">正在从圣城全物品图鉴合成 Lv.11 预设方案，请稍候 1~2 秒后点右上角刷新...</div>`;
     } else {
       html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:9px">`;
       for (const b of showPresets) {
@@ -2518,7 +2701,7 @@ function renderBuildsPanel(box) {
         html += `<div class="item-card uniq${sel}" data-bdkind="preset" data-bdid="${escapeHtml(b.id)}">
           <div class="ic-top">
             <div class="ic-name">${escapeHtml(b.name)}</div>
-            <span class="ic-tag uniq">Lv.14 预设</span>
+            <span class="ic-tag uniq">Lv.11 预设</span>
           </div>
           <div class="ic-sub" style="margin-top:3px">${escapeHtml(summarizeBuildCompact(b))}</div>
           <div style="font-size:11px;color:var(--ivory-dim);margin-top:5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(b.desc)}</div>
@@ -2562,19 +2745,22 @@ function renderBuildsPanel(box) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = customList.find(x => x.id === btn.dataset.bdrename);
-      if (!b) return;
-      const nn = prompt('输入新的 BD 名称：', b.name);
-      if (nn === null) return;
-      const nd = prompt('输入新的 BD 备注（可留空）：', b.desc || '');
-      if (nd === null) return;
-      renameBuildNow(b.id, nn.trim() || b.name, nd.trim(), b.tags || '自建快照');
+      if (b) openBdEditModal(b);
     });
   });
   box.querySelectorAll('[data-bddel]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = customList.find(x => x.id === btn.dataset.bddel);
-      if (b && confirm(`确定删除自定义 BD「${b.name}」吗？`)) deleteBuildNow(b.id);
+      if (b) {
+        openConfirmModal({
+          title: '删除自定义 BD',
+          message: `确定删除自定义 BD「${b.name}」吗？此操作将从 WickedBuilds.json 中移除该快照。`,
+          confirmText: '确认删除',
+          danger: true,
+          onConfirm: () => deleteBuildNow(b.id)
+        });
+      }
     });
   });
 }
@@ -2758,8 +2944,8 @@ function isCustomizableEquip(it) {
 function selectItem(it) {
   selectedItem = it;
   const initRarity = it.uniq ? it.uniqRar : 0;
-  const initSlots = it.uniq ? 2 : (initRarity === 0 ? 4 : 2);
-  const initLinks = it.uniq ? 1 : (initRarity === 0 ? 2 : 1);
+  const initSlots = it.uniq ? 2 : (initRarity === 0 ? 4 : 0);
+  const initLinks = it.uniq ? 1 : (initRarity === 0 ? 2 : 0);
   cust = {
     count: 1,
     rarity: initRarity,
@@ -2986,7 +3172,8 @@ function renderInspector() {
   if (canCustom) {
     const validGems = getValidGemsForItem(it);
     const validTraits = getValidTraitsForItem(it);
-    const activeGemSlots = Math.max(1, Math.min(4, cust.gemSlotCount || (it.uniq ? 2 : (cust.rarity === 0 ? 4 : 2))));
+    const defaultSlots = it.uniq ? 2 : (cust.rarity === 0 ? 4 : 0);
+    const activeGemSlots = Math.max(0, Math.min(4, (cust.gemSlotCount !== undefined && cust.gemSlotCount !== null) ? cust.gemSlotCount : defaultSlots));
     const effectiveLinks = it.uniq
       ? (activeGemSlots >= 2 ? 1 : 0)
       : Math.max(0, Math.min(Math.floor(activeGemSlots / 2), cust.fusionLinks));
@@ -3043,7 +3230,7 @@ function renderInspector() {
         <div class="row" style="justify-content:space-between">
           <span style="font-size:11.5px;color:var(--ivory-dim)">宝石镶嵌与融合（已过滤合法宝石）</span>
           <div class="row" style="gap:4px">
-            ${[1, 2, 3, 4].map(n => `<button class="chip-btn ${activeGemSlots === n ? 'active' : ''}" data-gemslots="${n}">${n}槽</button>`).join('')}
+            ${(it.uniq ? [1, 2, 3, 4] : [0, 1, 2, 3, 4]).map(n => `<button class="chip-btn ${activeGemSlots === n ? 'active' : ''}" data-gemslots="${n}">${n === 0 ? '0槽(原版)' : n + '槽'}</button>`).join('')}
           </div>
         </div>`;
 
@@ -3145,6 +3332,8 @@ function renderInspector() {
       html += `</div></div>`;
     }
 
+    const legalWarns = computeForgeLegalityWarnings(it, activeGemSlots);
+    html += `<div id="forgeLegalityHost">${renderForgeLegalityHtml(legalWarns)}</div>`;
     html += `<div class="row" style="margin-top:6px">
       <button class="btn-primary" id="btnDropCustom">锻造并掉落脚下光点</button>
       <button class="btn-secondary" id="btnInvCustom">直接入包</button>
@@ -3178,8 +3367,8 @@ function bindInspectorEvents() {
       const nr = Number(b.dataset.r);
       if (cust.rarity !== nr) {
         cust.rarity = nr;
-        cust.gemSlotCount = (nr === 0) ? 4 : 2;
-        cust.fusionLinks = (nr === 0) ? 2 : 1;
+        cust.gemSlotCount = (nr === 0) ? 4 : 0; // Vanilla PTR: enchanted Blue/Purple removes gem slots (0); user can still override 1..4 with warning!
+        cust.fusionLinks = (nr === 0) ? 2 : 0;
         cust.enchants = [];
         cust.enchTab = 'pos';
         renderInspector();
@@ -3203,6 +3392,7 @@ function bindInspectorEvents() {
     }
     document.querySelectorAll('[data-lvlpreset]').forEach(c => c.classList.toggle('active', Number(c.dataset.lvlpreset) === nv));
     fetchItemStats(it.guid, nv);
+    refreshForgeLegalityBox(it);
   };
   if (upg) {
     upg.addEventListener('input', () => syncLevelUi(Number(upg.value)));
@@ -3279,7 +3469,10 @@ function bindInspectorEvents() {
   });
 
   document.querySelectorAll('.ex-select').forEach(sel => {
-    sel.addEventListener('change', () => { cust.enchants[Number(sel.dataset.idx)].exalt = Number(sel.value); });
+    sel.addEventListener('change', () => {
+      cust.enchants[Number(sel.dataset.idx)].exalt = Number(sel.value);
+      refreshForgeLegalityBox(it);
+    });
   });
 
   const bDC = document.getElementById('btnDropCustom');
@@ -3291,7 +3484,8 @@ function bindInspectorEvents() {
 async function doSpawn(mode, customize) {
   if (!selectedItem) return;
   const hasGems = getValidGemsForItem(selectedItem).length > 0;
-  const activeGemSlots = hasGems ? Math.max(1, Math.min(4, cust.gemSlotCount || (selectedItem.uniq ? 2 : (cust.rarity === 0 ? 4 : 2)))) : 0;
+  const defaultSlots = selectedItem.uniq ? 2 : (cust.rarity === 0 ? 4 : 0);
+  const activeGemSlots = hasGems ? Math.max(0, Math.min(4, (cust.gemSlotCount !== undefined && cust.gemSlotCount !== null) ? cust.gemSlotCount : defaultSlots)) : 0;
   const effectiveLinks = !hasGems ? -1 : (selectedItem.uniq
     ? (activeGemSlots >= 2 ? 1 : 0)
     : Math.max(0, Math.min(Math.floor(activeGemSlots / 2), cust.fusionLinks)));
@@ -3321,9 +3515,142 @@ async function doSpawn(mode, customize) {
 }
 
 // ============================================================
+// Forge Vanilla-Legality Checker (Non-Blocking Warning, v1.2.0)
+// Verified against PTR IL2CPP EnchantmentsAPI (RemoveGemSlotsForEnchant,
+// Sublime Ember max 4 uses, Plagued 4 Blue + 1 Purple + 1 Curse).
+// ============================================================
+function computeForgeLegalityWarnings(it, activeGemSlots) {
+  const warns = [];
+  if (!it) return warns;
+  if (it.maxUpg > 0 && cust.upgradeLevel > 11) {
+    warns.push(`装备等级 Lv.${cust.upgradeLevel} 超出当前 PTR 3 级铁匠上限（原版最高 Lv.11）`);
+  }
+  if (it.uniq) {
+    if (activeGemSlots > 2) {
+      warns.push(`传奇器物原版至多 2 个宝石槽，当前设为 ${activeGemSlots} 槽`);
+    }
+    return warns;
+  }
+  const rar = cust.rarity;
+  const enchs = cust.enchants || [];
+  const purpleCnt = enchs.filter(e => e.type === 1).length;
+  const curseCnt = enchs.filter(e => e.type === 2).length;
+  const totalExalt = enchs.reduce((acc, e) => acc + (Number(e.exalt) || 0), 0);
+
+  if (rar === 0 && enchs.length > 0) {
+    warns.push('普通白装原版仅含宝石槽，无法携带附魔词条');
+  }
+  if ((rar === 1 || rar === 2) && activeGemSlots > 0) {
+    warns.push(`原版蓝/紫装附魔会移除宝石槽（RemoveGemSlotsForEnchant），当前同时保留 ${activeGemSlots} 个宝石槽属于超模组合`);
+  }
+  if (rar === 1 && (purpleCnt > 0 || curseCnt > 0)) {
+    warns.push('蓝装（魔法）原版附魔池仅含蓝色常规词条，无法出现紫色特质/专属词条或红字诅咒');
+  }
+  if (rar === 2 && purpleCnt > 1) {
+    warns.push(`当前同时选择了 ${purpleCnt} 条紫色专属/特质词条（原版紫装每件至多出现 1 条紫色词条，其余为蓝色词条）`);
+  }
+  if (totalExalt > 4) {
+    warns.push(`词条总升华阶数为 ${totalExalt} 阶（原版崇高余烬每件装备最多仅可使用 4 次）`);
+  }
+  return warns;
+}
+
+function renderForgeLegalityHtml(warns) {
+  if (!warns || warns.length === 0) {
+    return `<div class="forge-legality-box ok">✓ 符合当前 PTR 原版正常游玩获取规则</div>`;
+  }
+  return `<div class="forge-legality-box warn">
+    <div style="font-weight:700">⚠ 超模提醒：以下组合在原版正常游玩中无法获取（不影响自由锻造生成）</div>
+    ${warns.map(w => `<div>• ${escapeHtml(w)}</div>`).join('')}
+  </div>`;
+}
+
+function refreshForgeLegalityBox(it) {
+  const host = document.getElementById('forgeLegalityHost');
+  if (!host || !it) return;
+  const defaultSlots = it.uniq ? 2 : (cust.rarity === 0 ? 4 : 0);
+  const activeGemSlots = Math.max(0, Math.min(4, (cust.gemSlotCount !== undefined && cust.gemSlotCount !== null) ? cust.gemSlotCount : defaultSlots));
+  host.innerHTML = renderForgeLegalityHtml(computeForgeLegalityWarnings(it, activeGemSlots));
+}
+
+// ============================================================
+// Unified Dark-Gold In-App Modal Dialog (Replaces browser prompt/confirm)
+// ============================================================
+function ensureWickedModalHost() {
+  let bd = document.getElementById('wickedModalBackdrop');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'wickedModalBackdrop';
+    bd.className = 'wicked-modal-backdrop';
+    bd.innerHTML = `<div class="wicked-modal-card" id="wickedModalCard"></div>`;
+    bd.addEventListener('click', (e) => { if (e.target === bd) closeWickedModal(); });
+    document.body.appendChild(bd);
+  }
+  return bd;
+}
+
+function closeWickedModal() {
+  const bd = document.getElementById('wickedModalBackdrop');
+  if (bd) bd.classList.remove('open');
+}
+
+function openBdEditModal(b) {
+  const bd = ensureWickedModalHost();
+  const card = document.getElementById('wickedModalCard');
+  card.innerHTML = `
+    <div class="wicked-modal-title">✎ 修改自定义 BD 名称与备注</div>
+    <div class="wicked-modal-field">
+      <label for="modalBdName">BD 名称</label>
+      <input class="search-input" id="modalBdName" style="height:34px;font-size:13px" value="${escapeHtml(b.name || '')}" placeholder="输入新的 BD 名称...">
+    </div>
+    <div class="wicked-modal-field">
+      <label for="modalBdDesc">备注说明（可选）</label>
+      <input class="search-input" id="modalBdDesc" style="height:34px;font-size:13px" value="${escapeHtml(b.desc || '')}" placeholder="输入备注说明...">
+    </div>
+    <div class="wicked-modal-actions">
+      <button class="iron-btn" id="modalBtnCancel" style="padding:6px 14px">取消</button>
+      <button class="btn-primary" id="modalBtnSave" style="height:32px;padding:0 18px;flex:0 0 auto;font-size:12.5px">保存修改</button>
+    </div>`;
+  bd.classList.add('open');
+
+  const nameIn = document.getElementById('modalBdName');
+  const descIn = document.getElementById('modalBdDesc');
+  const doSave = () => {
+    const nn = (nameIn.value || '').trim();
+    if (!nn) { showToast('BD 名称不能为空', true); nameIn.focus(); return; }
+    const nd = (descIn.value || '').trim();
+    closeWickedModal();
+    renameBuildNow(b.id, nn, nd, b.tags || '自建快照');
+  };
+  document.getElementById('modalBtnCancel').addEventListener('click', closeWickedModal);
+  document.getElementById('modalBtnSave').addEventListener('click', doSave);
+  nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); else if (e.key === 'Escape') closeWickedModal(); });
+  descIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); else if (e.key === 'Escape') closeWickedModal(); });
+  setTimeout(() => { nameIn.focus(); nameIn.select(); }, 30);
+}
+
+function openConfirmModal({ title, message, confirmText = '确定', danger = false, onConfirm }) {
+  const bd = ensureWickedModalHost();
+  const card = document.getElementById('wickedModalCard');
+  card.innerHTML = `
+    <div class="wicked-modal-title">${escapeHtml(title)}</div>
+    <div class="wicked-modal-desc">${escapeHtml(message)}</div>
+    <div class="wicked-modal-actions">
+      <button class="iron-btn" id="modalBtnCancel" style="padding:6px 14px">取消</button>
+      <button class="${danger ? 'btn-secondary' : 'btn-primary'}" id="modalBtnConfirm" style="height:32px;padding:0 18px;flex:0 0 auto;font-size:12.5px;${danger ? 'border-color:rgba(210,88,70,.75);color:#ffd2c9;background:rgba(145,36,26,.45)' : ''}">${escapeHtml(confirmText)}</button>
+    </div>`;
+  bd.classList.add('open');
+  document.getElementById('modalBtnCancel').addEventListener('click', closeWickedModal);
+  document.getElementById('modalBtnConfirm').addEventListener('click', () => {
+    closeWickedModal();
+    if (typeof onConfirm === 'function') onConfirm();
+  });
+}
+
+// ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.1.0';
+const LOCAL_MOD_VERSION = '1.2.0';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {

@@ -214,6 +214,12 @@ typedef uint8_t (*fn_CanChangeRealmDifficulty)(void* frame, void* methodInfo);
 typedef uint8_t (*fn_IsValidRealmDifficulty)(uint8_t level, void* methodInfo);
 typedef void (*fn_SetRealmDifficulty)(void* frame, uint8_t level, void* methodInfo);
 
+// Player Level & Currency API (v1.2.0, 100% dynamically resolved via IL2CPP)
+typedef int32_t (*fn_GetPlayerLevelCap)(void* frame, void* methodInfo);
+typedef int32_t (*fn_LevelGetLevel)(void* levelComp, void* methodInfo);
+typedef int32_t (*fn_InventoryAddGold)(void* frame, uint64_t heroRef, int32_t gold, int32_t source, uint8_t suppressNotification, void* methodInfo);
+typedef int32_t (*fn_InventoryRemoveGold)(void* frame, uint64_t heroRef, int32_t gold, void* methodInfo);
+
 // Boss / NPC Summon API (verified PTR 36880 RVAs)
 struct QFPVector3Raw {
     int64_t X;
@@ -370,6 +376,45 @@ static void** g_miSlotStaggerComp = nullptr;
 static void** g_miSlotEquipComp = nullptr;
 static void** g_miSlotWeaponComp = nullptr;
 static void** g_miSlotTryGetEntityView = nullptr;
+
+// Player Level & Currency dynamic IL2CPP globals (v1.2.0)
+static fn_TryGetComp g_fnTryGetHeroInvComp = nullptr;
+static void** g_miSlotHeroInvComp = nullptr;
+static fn_GetPlayerLevelCap g_fnGetPlayerLevelCap = nullptr;
+static fn_LevelGetLevel g_fnLevelGetLevel = nullptr;
+static fn_InventoryAddGold g_fnInventoryAddGold = nullptr;
+static fn_InventoryRemoveGold g_fnInventoryRemoveGold = nullptr;
+static size_t g_offLvlBase = 0x10;
+static size_t g_offLvlOffset = 0x14;
+static size_t g_offLvlExp = 0x00;
+static bool g_hasLvlExpOff = false;
+static size_t g_offInvGold = 0x14;
+static size_t g_offInvCrucible = 0x10;
+
+// Live player profile snapshot (read-only on verified simulation frames)
+static std::atomic<int32_t> g_livePlayerLevel{0};
+static std::atomic<int32_t> g_livePlayerLevelCap{30};
+static std::atomic<int32_t> g_livePlayerCopper{-1};
+static std::atomic<int32_t> g_liveCrucibleCurrency{0};
+static uint64_t g_lastProfileSnapTick = 0;
+
+struct PlayerLevelJob {
+    int32_t targetLevel = 1;
+    bool done = false;
+    bool ok = false;
+    std::string message;
+};
+struct PlayerCurrencyJob {
+    bool isAdd = false; // false=set exact, true=add/subtract delta
+    int64_t copperAmount = 0;
+    bool done = false;
+    bool ok = false;
+    std::string message;
+};
+static std::mutex g_profileJobMutex;
+static std::condition_variable g_profileJobCv;
+static std::vector<PlayerLevelJob*> g_levelJobQueue;
+static std::vector<PlayerCurrencyJob*> g_currencyJobQueue;
 
 static inline void* ReadInitMiSlot(void** slot) {
     if (!slot) return nullptr;
@@ -4132,7 +4177,9 @@ static int64_t PickLegalEnchantLocked(const ItemRecord& it,
                                       const std::vector<int32_t>& usedGroups,
                                       const std::vector<int64_t>& usedGuids,
                                       int32_t& outGroup,
-                                      const std::vector<const char*>& blacklist = {}) {
+                                      const std::vector<const char*>& blacklist = {},
+                                      bool allowPurple = true,
+                                      int32_t* outEnchType = nullptr) {
     auto alreadyUsed = [&](const EnchantRecord& e) -> bool {
         for (int64_t g : usedGuids) if (g == e.guid) return true;
         if (e.groupType != 0) {
@@ -4151,8 +4198,9 @@ static int64_t PickLegalEnchantLocked(const ItemRecord& it,
     };
     for (const char* kw : prefKeywords) {
         if (!kw || !*kw) continue;
-        // Prefer Purple (1) over Blue (0) for positive enchants, and pure numeric stats over non-range
+        // Prefer Purple (1) when allowed, otherwise strictly Blue (0)
         for (int pass = 0; pass < 4; ++pass) {
+            if (!wantTradeoff && !allowPurple && (pass == 0 || pass == 2)) continue;
             for (const auto& e : g_enchants) {
                 if (wantTradeoff) {
                     if (pass > 0 || e.enchType != 2) continue;
@@ -4167,6 +4215,7 @@ static int64_t PickLegalEnchantLocked(const ItemRecord& it,
                 std::string txt = e.nameZh + " " + e.descZh + " " + e.shortId;
                 if (txt.find(kw) != std::string::npos || ContainsCI(txt, kw)) {
                     outGroup = e.groupType;
+                    if (outEnchType) *outEnchType = e.enchType;
                     return e.guid;
                 }
             }
@@ -4174,6 +4223,7 @@ static int64_t PickLegalEnchantLocked(const ItemRecord& it,
     }
     // Fallback: pick any legal non-conflicting PURE STAT enchant (never junk Gain <Class> enchants!)
     for (int pass = 0; pass < 4; ++pass) {
+        if (!wantTradeoff && !allowPurple && (pass == 0 || pass == 2)) continue;
         for (const auto& e : g_enchants) {
             if (wantTradeoff) {
                 if (pass > 0 || e.enchType != 2) continue;
@@ -4187,10 +4237,12 @@ static int64_t PickLegalEnchantLocked(const ItemRecord& it,
             if (!IsEnchantLegalForItem(e, it)) continue;
             if (alreadyUsed(e)) continue;
             outGroup = e.groupType;
+            if (outEnchType) *outEnchType = e.enchType;
             return e.guid;
         }
     }
     outGroup = 0;
+    if (outEnchType) *outEnchType = 0;
     return 0;
 }
 
@@ -4513,7 +4565,7 @@ static BuildItemSpec MakePresetGearPieceLocked(int32_t slot,
     if (!item) return spec;
     spec.slot = slot;
     spec.guid = item->guid;
-    int32_t targetLvl = 14;
+    int32_t targetLvl = 11; // Vanilla PTR 3-star blacksmith cap (Lv.11)
     if (item->maxUpgradeLevel > 0 && targetLvl > item->maxUpgradeLevel) targetLvl = item->maxUpgradeLevel;
     if (item->maxUpgradeLevel == 0) targetLvl = 0;
     int64_t pieceFacet = (item->category != "ring") ? FindFacetGuidForItemLocked(item, kIndestructibleNeedles) : 0;
@@ -4539,17 +4591,23 @@ static BuildItemSpec MakePresetGearPieceLocked(int32_t slot,
             spec.fusionLinks = 1;
         }
     } else {
-        spec.rarity = (item->category == "ring") ? 0 : 2; // Purple max-exalt for non-unique weapons/armor
+        // Vanilla PTR Plagued (Purple) gear: 0 gem slots (RemoveGemSlotsForEnchant),
+        // at most 1 Purple (type=1) + remaining Blue (type=0) + 1 Curse (type=2), and total <= 4 Sublime Ember exalts!
+        spec.rarity = (item->category == "ring") ? 0 : 2;
         if (item->category != "ring") {
-            spec.gemSlotCount = 2;
-            spec.fusionLinks = 1;
+            spec.gemSlotCount = 0;
+            spec.fusionLinks = 0;
             std::vector<int32_t> usedGroups;
             std::vector<int64_t> usedGuids;
+            int purpleUsed = 0;
             for (size_t i = 0; i < enchPrefLists.size() && spec.enchants.size() < 4; ++i) {
                 int32_t grp = 0;
-                int64_t eg = PickLegalEnchantLocked(*item, enchPrefLists[i], false, usedGroups, usedGuids, grp, enchBlacklist);
+                int32_t pickedType = 0;
+                int64_t eg = PickLegalEnchantLocked(*item, enchPrefLists[i], false, usedGroups, usedGuids, grp, enchBlacklist, purpleUsed == 0, &pickedType);
                 if (eg != 0) {
-                    spec.enchants.push_back({eg, 100, 3});
+                    if (pickedType == 1) purpleUsed++;
+                    // Vanilla Sublime Ember allows max 4 exalt uses per item -> 1★ per positive enchant (4 total)
+                    spec.enchants.push_back({eg, 100, 1});
                     usedGuids.push_back(eg);
                     if (grp != 0) usedGroups.push_back(grp);
                 }
@@ -4828,13 +4886,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         }
     };
 
-    // 0. 【轮椅神教】黑冰龙龟流 · 蜷伏反击黑冰霸体 (小黑盒攻略定制 Lv.14 满配)
+    // 0. 【轮椅神教】黑冰龙龟流 · 蜷伏反击黑冰霸体 (小黑盒攻略 · Lv.11 原版合法档)
     {
         BuildLoadout bd;
         bd.id = "preset_blackice_turtle";
         bd.name = "【轮椅神教】黑冰龙龟流 · 蜷伏反击黑冰霸体";
-        bd.desc = "复刻小黑盒爆火「黑冰龙龟流」攻略并拉满 Lv.14 3★尊贵！高面板双手大剑首槽必带瞬发霸体「蜷伏」（按住获15%血盾+不可打断，挨打松手360%反击核爆破冰）+ 推荐「铁毛熊」（回退「丛林守卫」）4件套：头盔白装4孔（兽牙+钉子融合反击流血+最大专注+减重）、胸甲蓝装4满升华附魔（威力+穿甲+护甲+最大专注）、裤子与手套双白装4孔（双组兽牙+专注融合=受击瞬回20%专注+脱战护盾+体力/减重）+ 冷静扳指/慰藉/獠牙石三戒 + 6/6原版指定特质（寒冬无歇/坚不可摧/冰封印记/冷峻戒律/祝圣锁甲/薄冰）+ 强盗/团结/集结+3×1费核心（10/10零超载）！";
-        bd.tags = "轮椅神教,黑冰龙龟流,蜷伏反击,小黑盒攻略";
+        bd.desc = "复刻社区「黑冰龙龟流」攻略（Lv.11 原版铁匠上限 · AI 脑测参考，非绝对最强）！双手大剑首槽必带瞬发霸体「蜷伏」（按住获15%血盾+不可打断，挨打松手360%反击核爆破冰）+ 推荐「铁毛熊」（回退「丛林守卫」）4件套：头盔/裤子/手套白装4孔宝石融合（反击流血+受击回专注+脱战护盾）、胸甲蓝装4纯蓝词条+4次崇高余烬升华（0宝石槽、0诅咒）+ 冷静/慰藉/獠牙石三戒 + 6/6指定特质 + 10/10核心！";
+        bd.tags = "轮椅神教,黑冰龙龟流,蜷伏反击,Lv.11原版合法";
         bd.isPreset = true;
 
         // Locate the signature Brute spell rune「蜷伏」(text calls it 蜷缩: 尖刺外壳 / 360% 反击伤害)
@@ -4952,7 +5010,7 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
             if (!item) return sp;
             sp.slot = slot;
             sp.guid = item->guid;
-            int32_t lvl = 14;
+            int32_t lvl = 11; // Vanilla PTR 3-star blacksmith cap (Lv.11)
             if (item->maxUpgradeLevel > 0 && lvl > item->maxUpgradeLevel) lvl = item->maxUpgradeLevel;
             sp.level = lvl;
             sp.rarity = 0; // White 4-gem armor (matches Slides 5, 6, 8!)
@@ -4986,7 +5044,7 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
             BuildItemSpec bSpec;
             bSpec.slot = 1;
             bSpec.guid = body->guid;
-            int32_t lvl = 14;
+            int32_t lvl = 11; // Vanilla PTR 3-star blacksmith cap (Lv.11)
             if (body->maxUpgradeLevel > 0 && lvl > body->maxUpgradeLevel) lvl = body->maxUpgradeLevel;
             bSpec.level = lvl;
             bSpec.rarity = 1; // Blue (Magic) 4-enchant armor matching Slide 7!
@@ -5004,9 +5062,10 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
             std::vector<int64_t> usedG;
             for (const auto& kws : bodyPrefs) {
                 int32_t grp = 0;
-                int64_t eg = PickLegalEnchantLocked(*body, kws, false, usedGrp, usedG, grp);
+                // Strictly Blue (type=0) enchants + 1★ exalt each (total 4 exalts = vanilla Sublime Ember cap)
+                int64_t eg = PickLegalEnchantLocked(*body, kws, false, usedGrp, usedG, grp, {}, false);
                 if (eg != 0) {
-                    bSpec.enchants.push_back({eg, 100, 3});
+                    bSpec.enchants.push_back({eg, 100, 1});
                     usedG.push_back(eg);
                     if (grp != 0) usedGrp.push_back(grp);
                 }
@@ -5115,13 +5174,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         presets.push_back(std::move(bd));
     }
 
-    // 1. 【T0 冰法核爆】天幕坠落 · 不死永动冰法 (Lv.14 满配 + 高生存)
+    // 1. 【冰法参考】天幕坠落 · 永动冰法 (Lv.11 原版合法档 · AI 脑测参考)
     {
         BuildLoadout bd;
         bd.id = "preset_ice_nuke";
-        bd.name = "【T0 冰法核爆】天幕坠落 · 不死永动冰法";
-        bd.desc = "Lv.14 攻防一体满配！金杖「天幕坠落」6/6满冰法符文 + 2槽冰暴/专注融合（屏蔽杀敌回血）+ 无坚不摧满升华「白骨飞鹰」高甲4件套（+12%暴率+16%最大生命）+ 冷静/慰藉/獠牙石三戒（弃用扣血决心戒）+ 6/6满职业特质 + 10/10满容量核心，高减伤高续航轻松稳过终局Boss！";
-        bd.tags = "T0天花板,攻防一体,冰霜法师,Lv.14满配";
+        bd.name = "【冰法参考】天幕坠落 · 高续航永动冰法";
+        bd.desc = "Lv.11 原版合法规则（AI 脑测参考，非最强）！金杖「天幕坠落」6/6满冰法符文 + 2槽冰暴/专注融合 + 「白骨飞鹰」紫装4件套（严格遵守单紫词条/0宝石槽/每件4次崇高余烬上限）+ 冷静/慰藉/獠牙石三戒（弃用扣血决心戒）+ 6/6职业特质 + 10/10核心。";
+        bd.tags = "冰霜法师,攻防兼备,Lv.11原版合法,AI脑测";
         bd.isPreset = true;
         const ItemRecord* wpn = FindItemByNameLocked({"天幕坠落", "FallenSky", "寒霜", "法杖"}, "weapon", -1, 1);
         if (!wpn) wpn = FindItemByNameLocked({"法杖", "Staff"}, "weapon", -1, 0);
@@ -5164,13 +5223,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         presets.push_back(std::move(bd));
     }
 
-    // 2. 【T0 霸体战神】腥腐之杵 · 满重板甲抗打断快手战神 (Lv.14 满配)
+    // 2. 【重甲战神】腥腐之杵 · 满重板甲抗打断战神 (Lv.11 原版合法档 · AI 脑测参考)
     {
         BuildLoadout bd;
         bd.id = "preset_rotten_club";
-        bd.name = "【T0 霸体战神】腥腐之杵 · 满重板甲抗打断战神";
-        bd.desc = "Lv.14 针对机制彻底重构！全身顶级高韧高重「真重型板甲」4件套（拉满韧性防御抗打断 + 满重量吃满腥腐之杵重量增伤，零减重戒指/宝石/特质！）+ 獠牙石/慰藉/高韧生存三戒 + 6槽快起手/瞬发霸体/踢击/突进符文（替换掉超长前摇连段防被Boss打断）+ 6/6满职业特质 + 10/10高韧血甲核心！";
-        bd.tags = "满重真板甲,高韧抗打断,腥腐之杵,快手霸体";
+        bd.name = "【重甲战神】腥腐之杵 · 满重板甲抗打断战神";
+        bd.desc = "Lv.11 原版合法规则（AI 脑测参考，非最强）！高韧高重「真重型板甲」紫装4件套（严格0宝石槽/单紫词条/4次升华上限，零减重吃满腥腐之杵重量增伤）+ 獠牙石/慰藉/高韧三戒 + 6槽快起手/瞬发霸体/踢击/突进符文 + 6/6职业特质 + 10/10高韧血甲核心。";
+        bd.tags = "满重真板甲,高韧抗打断,腥腐之杵,Lv.11原版合法";
         bd.isPreset = true;
 
         std::vector<const char*> clubRingBl = kNoSelfHarmRingBlacklist;
@@ -5245,13 +5304,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         presets.push_back(std::move(bd));
     }
 
-    // 3. 【T0 百爆秒杀】漆木弓 · 满爆低体耗无限体力弓箭手 (Lv.14 满配)
+    // 3. 【远程参考】漆木弓 · 低体耗高体上限弓箭手 (Lv.11 原版合法档 · AI 脑测参考)
     {
         BuildLoadout bd;
         bd.id = "preset_bow_oneshot";
-        bd.name = "【T0 百爆秒杀】漆木弓 · 满爆低体耗高体上限弓箭手";
-        bd.desc = "Lv.14 极限满配！金装「漆木弓」6/6满元素箭技槽（火/冰/雷/毒四系叠满猎人印记）+ 彻底摒弃杀敌回血融合，武器与「潜行杰」4件套全部定向配「减少体力消耗 & 增加最大体力」宝石融合与词条 + 冷静/体力速度/慰藉三戒 + 6/6满职业特质 + 10/10满容量核心，拉满暴击且全程不断体力！";
-        bd.tags = "T0远程一哥,低体耗高体上限,漆木弓,Lv.14满配";
+        bd.name = "【远程参考】漆木弓 · 低体耗高体上限弓箭手";
+        bd.desc = "Lv.11 原版合法规则（AI 脑测参考，非最强）！金装「漆木弓」6/6满元素箭技槽 + 2槽减体耗/增体力融合 + 「潜行杰」紫装4件套（0宝石槽/单紫词条/4次升华上限，定向配减少体力消耗与增加最大体力）+ 冷静/体力/慰藉三戒 + 6/6职业特质 + 10/10核心。";
+        bd.tags = "远程弓手,低体耗高体上限,漆木弓,Lv.11原版合法";
         bd.isPreset = true;
         const ItemRecord* wpn = FindItemByNameLocked({"漆木弓", "Lacquered", "长弓"}, "weapon", -1, 1);
         if (!wpn) wpn = FindItemByNameLocked({"长弓", "弓", "Bow"}, "weapon", -1, 0);
@@ -5301,13 +5360,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         presets.push_back(std::move(bd));
     }
 
-    // 4. 【T0 熔炉炸图】余烬熔石 · 火焰符文叠层爆发流 (Lv.14 满配)
+    // 4. 【火焰参考】余烬熔石 · 火焰符文爆发流 (Lv.11 原版合法档 · AI 脑测参考)
     {
         BuildLoadout bd;
         bd.id = "preset_ember_forge";
-        bd.name = "【T0 熔炉炸图】余烬熔石 · 火焰符文叠层爆发流";
-        bd.desc = "Lv.14 极限满配！金装双手锤「余烬熔石」6/6满火符文槽 + 2槽火焰/专注融合（屏蔽杀敌回血）+ 无坚不摧满升华3星「恶种」4件套（+40%暴伤+16%最大专注）+ 冷静/慰藉/獠牙石三戒 + 6/6满职业特质 + 10/10满容量核心，高韧抗打断火海清屏！";
-        bd.tags = "T0符文炸图,余烬熔石,火焰爆发,Lv.14满配";
+        bd.name = "【火焰参考】余烬熔石 · 火焰符文爆发流";
+        bd.desc = "Lv.11 原版合法规则（AI 脑测参考，非最强）！金装双手锤「余烬熔石」6/6满火符文槽 + 2槽火焰/专注融合 + 「恶种」紫装4件套（严格0宝石槽/单紫词条/4次升华上限）+ 冷静/慰藉/獠牙石三戒 + 6/6职业特质 + 10/10核心。";
+        bd.tags = "火焰爆发,余烬熔石,Lv.11原版合法,AI脑测";
         bd.isPreset = true;
         const ItemRecord* wpn = FindItemByNameLocked({"余烬熔石", "Ember", "熔石"}, "weapon", -1, 1);
         if (!wpn) wpn = FindItemByNameLocked({"双手锤", "巨锤", "Hammer"}, "weapon", -1, 0);
@@ -5350,13 +5409,13 @@ static std::vector<BuildLoadout> SynthesizeBuiltinPresetsLocked() {
         presets.push_back(std::move(bd));
     }
 
-    // 5. 【T0 极速收割】丧殁之翼 · 流血吸血刺客流 (Lv.14 满配)
+    // 5. 【刺客参考】丧殁之翼 · 流血快攻刺客流 (Lv.11 原版合法档 · AI 脑测参考)
     {
         BuildLoadout bd;
         bd.id = "preset_bleed_assassin";
-        bd.name = "【T0 极速收割】丧殁之翼 · 流血吸血刺客流";
-        bd.desc = "Lv.14 极限满配！金装「丧殁之翼」6/6满刺客快攻符文槽 + 2槽流血/体力/暴伤融合（屏蔽杀敌回血）+ 无坚不摧满升华3星「绞肉者」4件套（+40%暴伤+12%移速）+ 冷静/慰藉/速度暴击三戒 + 6/6满职业特质 + 10/10满容量核心，极速连斩高额吸血收割Boss！";
-        bd.tags = "T0近战核弹,刺客吸血,百爆高移速,Lv.14满配";
+        bd.name = "【刺客参考】丧殁之翼 · 流血快攻刺客流";
+        bd.desc = "Lv.11 原版合法规则（AI 脑测参考，非最强）！金装「丧殁之翼」6/6满刺客快攻符文槽 + 2槽流血/体力/暴伤融合 + 「绞肉者」紫装4件套（严格0宝石槽/单紫词条/4次升华上限）+ 冷静/慰藉/速度暴击三戒 + 6/6职业特质 + 10/10核心。";
+        bd.tags = "刺客流血,高移速暴击,丧殁之翼,Lv.11原版合法";
         bd.isPreset = true;
         const ItemRecord* wpn = FindItemByNameLocked({"丧殁之翼", "双匕", "匕首", "太刀"}, "weapon", -1, 1);
         if (!wpn) wpn = FindItemByNameLocked({"双匕", "匕首", "太刀", "Dagger", "Katana"}, "weapon", -1, 0);
@@ -5795,14 +5854,14 @@ static uint64_t ForgeBuildItemIntoHeroOnSimThread(void* frame, uint64_t hero, co
                 for (int s = 0; s < desiredSlots && s < (int)spec.gems.size(); ++s) {
                     if (spec.gems[s] != 0) g_fnSetGemSlot(frame, itemRef, spec.gems[s], s, nullptr);
                 }
-                // Roll socketed gems to 100% quality + 3★ Exalted (verified IsFullyExaltedGem RVA 0x3A9B0D0: ExaltStacks >= 3)
+                // Roll socketed gems to 100% quality + vanilla-legal 1★ Exalted (4 slots x 1 = 4 total Sublime Embers)
                 if (g_fnEnsureItemHasEnchantmentComponent) {
                     QItemEnchantmentComponentRaw* ec = (QItemEnchantmentComponentRaw*)g_fnEnsureItemHasEnchantmentComponent(frame, itemRef, nullptr);
                     if (ec) {
                         for (int s = 0; s < 4; ++s) {
                             if (ec->Gems[s].Gem != 0) {
                                 ec->Gems[s].Enchantment.Level = ComputeLegalEnchantLevel(lvl, 100);
-                                ec->Gems[s].Enchantment.ExaltStacks = 3;
+                                ec->Gems[s].Enchantment.ExaltStacks = 1;
                             }
                         }
                     }
@@ -6240,6 +6299,174 @@ static void ExecuteHeroStatsDebugOnSimThread(void* frame, uint64_t hero, HeroSta
     job->json = std::move(out);
 }
 
+// ============================================================
+// Player Level & Currency Simulation-Thread Helpers (v1.2.0)
+// ============================================================
+static void RefreshPlayerProfileOnSimThread(void* frame, uint64_t hero) {
+    if (!frame || hero == 0) return;
+
+    int32_t cap = 30;
+    if (g_fnGetPlayerLevelCap) {
+        int32_t c = g_fnGetPlayerLevelCap(frame, nullptr);
+        if (c >= 1 && c <= 100) cap = c;
+    }
+    g_livePlayerLevelCap.store(cap, std::memory_order_release);
+
+    void* lvlMi = ReadInitMiSlot(g_miSlotLevelComp);
+    void* lvlComp = nullptr;
+    if (g_fnTryGetLevelComp && lvlMi && g_fnTryGetLevelComp(hero, frame, &lvlComp, lvlMi) && lvlComp) {
+        int32_t curLvl = 0;
+        if (g_fnLevelGetLevel) {
+            curLvl = g_fnLevelGetLevel(lvlComp, nullptr);
+        } else {
+            int32_t b = *(int32_t*)((uintptr_t)lvlComp + g_offLvlBase);
+            int32_t o = *(int32_t*)((uintptr_t)lvlComp + g_offLvlOffset);
+            curLvl = b + o;
+        }
+        if (curLvl >= 1 && curLvl <= 200) {
+            g_livePlayerLevel.store(curLvl, std::memory_order_release);
+        }
+    }
+
+    void* invMi = ReadInitMiSlot(g_miSlotHeroInvComp);
+    void* invComp = nullptr;
+    if (g_fnTryGetHeroInvComp && invMi && g_fnTryGetHeroInvComp(hero, frame, &invComp, invMi) && invComp) {
+        int32_t copper = *(int32_t*)((uintptr_t)invComp + g_offInvGold);
+        int32_t cruc = *(int32_t*)((uintptr_t)invComp + g_offInvCrucible);
+        if (copper >= 0) g_livePlayerCopper.store(copper, std::memory_order_release);
+        if (cruc >= 0) g_liveCrucibleCurrency.store(cruc, std::memory_order_release);
+    }
+}
+
+static void ProcessPlayerProfileJobsOnSimThread(void* frame, uint64_t hero) {
+    std::vector<PlayerLevelJob*> lvlJobs;
+    std::vector<PlayerCurrencyJob*> curJobs;
+    {
+        std::lock_guard<std::mutex> lk(g_profileJobMutex);
+        if (!g_levelJobQueue.empty()) lvlJobs.swap(g_levelJobQueue);
+        if (!g_currencyJobQueue.empty()) curJobs.swap(g_currencyJobQueue);
+    }
+
+    for (PlayerLevelJob* job : lvlJobs) {
+        int32_t cap = g_livePlayerLevelCap.load(std::memory_order_acquire);
+        if (cap < 1) cap = 30;
+        int32_t tgt = job->targetLevel;
+        if (tgt < 1) tgt = 1;
+        if (tgt > cap) tgt = cap;
+
+        if (hero == 0) {
+            job->ok = false;
+            job->message = "未检测到活跃角色，请先进入游戏世界";
+        } else {
+            void* lvlMi = ReadInitMiSlot(g_miSlotLevelComp);
+            void* lvlComp = nullptr;
+            if (g_fnTryGetLevelComp && lvlMi && g_fnTryGetLevelComp(hero, frame, &lvlComp, lvlMi) && lvlComp) {
+                int32_t oldLvl = g_fnLevelGetLevel ? g_fnLevelGetLevel(lvlComp, nullptr)
+                                                   : (*(int32_t*)((uintptr_t)lvlComp + g_offLvlBase) + *(int32_t*)((uintptr_t)lvlComp + g_offLvlOffset));
+                // Write base level cleanly & reset offset + experience so both leveling UP and DOWN take effect immediately!
+                *(int32_t*)((uintptr_t)lvlComp + g_offLvlBase) = tgt;
+                *(int32_t*)((uintptr_t)lvlComp + g_offLvlOffset) = 0;
+                if (g_hasLvlExpOff) {
+                    *(int32_t*)((uintptr_t)lvlComp + g_offLvlExp) = 0;
+                }
+                if (g_fnMarkStatsDirty) g_fnMarkStatsDirty(frame, hero, nullptr);
+                RefreshPlayerProfileOnSimThread(frame, hero);
+                int32_t verifyLvl = g_livePlayerLevel.load(std::memory_order_acquire);
+                job->ok = true;
+                char msgBuf[192];
+                snprintf(msgBuf, sizeof(msgBuf), "角色等级已修改：Lv.%d → Lv.%d（当前上限 Lv.%d）", oldLvl, verifyLvl > 0 ? verifyLvl : tgt, cap);
+                job->message = msgBuf;
+                ShowToast(L"角色等级已修改", Utf8ToWide(job->message).c_str());
+                LogMsg("PlayerLevel changed: %d -> %d (verify=%d, cap=%d)", oldLvl, tgt, verifyLvl, cap);
+            } else {
+                job->ok = false;
+                job->message = "无法定位角色 LevelComponent，请确认已完全进入游戏世界";
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lk(g_profileJobMutex);
+            job->done = true;
+        }
+    }
+    if (!lvlJobs.empty()) g_profileJobCv.notify_all();
+
+    for (PlayerCurrencyJob* job : curJobs) {
+        if (hero == 0) {
+            job->ok = false;
+            job->message = "未检测到活跃角色，请先进入游戏世界";
+        } else {
+            int64_t val = job->copperAmount;
+            if (val > 999999999LL) val = 999999999LL;
+            if (val < -999999999LL) val = -999999999LL;
+
+            void* invMi = ReadInitMiSlot(g_miSlotHeroInvComp);
+            void* invComp = nullptr;
+            bool hasInv = (g_fnTryGetHeroInvComp && invMi && g_fnTryGetHeroInvComp(hero, frame, &invComp, invMi) && invComp);
+
+            if (job->isAdd) {
+                if (val > 0 && g_fnInventoryAddGold) {
+                    g_fnInventoryAddGold(frame, hero, (int32_t)val, 0, 0, nullptr);
+                    job->ok = true;
+                } else if (val < 0 && g_fnInventoryRemoveGold) {
+                    g_fnInventoryRemoveGold(frame, hero, (int32_t)(-val), nullptr);
+                    job->ok = true;
+                } else if (hasInv) {
+                    int64_t cur = *(int32_t*)((uintptr_t)invComp + g_offInvGold);
+                    int64_t nv = cur + val;
+                    if (nv < 0) nv = 0;
+                    if (nv > 999999999LL) nv = 999999999LL;
+                    *(int32_t*)((uintptr_t)invComp + g_offInvGold) = (int32_t)nv;
+                    job->ok = true;
+                } else {
+                    job->ok = false;
+                    job->message = "未解析到货币写入接口";
+                }
+            } else {
+                if (val < 0) val = 0;
+                if (hasInv) {
+                    int32_t cur = *(int32_t*)((uintptr_t)invComp + g_offInvGold);
+                    int64_t delta = val - (int64_t)cur;
+                    if (delta > 0 && g_fnInventoryAddGold) {
+                        g_fnInventoryAddGold(frame, hero, (int32_t)delta, 0, 0, nullptr);
+                    } else if (delta < 0 && g_fnInventoryRemoveGold) {
+                        g_fnInventoryRemoveGold(frame, hero, (int32_t)(-delta), nullptr);
+                    }
+                    // Ensure exact target value even if AddGold/RemoveGold clamped internally
+                    *(int32_t*)((uintptr_t)invComp + g_offInvGold) = (int32_t)val;
+                    job->ok = true;
+                } else if (g_fnInventoryAddGold && g_fnInventoryRemoveGold) {
+                    // Fallback if HeroInventoryComponent pointer couldn't be read: clear & add exact
+                    g_fnInventoryRemoveGold(frame, hero, 999999999, nullptr);
+                    if (val > 0) g_fnInventoryAddGold(frame, hero, (int32_t)val, 0, 0, nullptr);
+                    job->ok = true;
+                } else {
+                    job->ok = false;
+                    job->message = "未解析到货币修改接口";
+                }
+            }
+
+            if (job->ok) {
+                RefreshPlayerProfileOnSimThread(frame, hero);
+                int32_t nowC = g_livePlayerCopper.load(std::memory_order_acquire);
+                int32_t dispC = (nowC >= 0) ? nowC : (int32_t)(val >= 0 ? val : 0);
+                int32_t g = dispC / 10000;
+                int32_t s = (dispC / 100) % 100;
+                int32_t c = dispC % 100;
+                char msgBuf[192];
+                snprintf(msgBuf, sizeof(msgBuf), "货币已更新：%d 金 %d 银 %d 铜", g, s, c);
+                job->message = msgBuf;
+                ShowToast(L"角色货币已更新", Utf8ToWide(job->message).c_str());
+                LogMsg("PlayerCurrency updated: mode=%s val=%lld now=%d (%dg %ds %dc)", job->isAdd ? "add" : "set", (long long)val, nowC, g, s, c);
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lk(g_profileJobMutex);
+            job->done = true;
+        }
+    }
+    if (!curJobs.empty()) g_profileJobCv.notify_all();
+}
+
 static void Hook_CommandSysUpdate(void* thisCmdSys, void* frame, void* methodInfo) {
     g_origCommandSysUpdate(thisCmdSys, frame, methodInfo);
     if (!frame) return;
@@ -6268,12 +6495,17 @@ static void Hook_CommandSysUpdate(void* thisCmdSys, void* frame, void* methodInf
         g_liveCanChangeDifficulty.store(g_fnCanChangeRealmDifficulty(frame, nullptr) ? 1 : 0, std::memory_order_release);
     }
 
-    // Pure read-only class insight snapshot (NEVER triggers lazy mutation passively!)
+    // Pure read-only class insight & player profile snapshot (NEVER triggers lazy mutation passively!)
     if (hero != 0 && (nowTick - g_lastClassSnapshotTick >= 500)) {
         g_lastClassSnapshotTick = nowTick;
         RefreshClassInsightSnapshotOnSimThread(frame, hero, false);
     }
+    if (hero != 0 && (nowTick - g_lastProfileSnapTick >= 500)) {
+        g_lastProfileSnapTick = nowTick;
+        RefreshPlayerProfileOnSimThread(frame, hero);
+    }
     if (hero != 0) {
+        ProcessPlayerProfileJobsOnSimThread(frame, hero);
         RefreshNpcSpawnersOnSimThread(frame);
         MaintainSummonedBossesOnSimThread(frame, nowTick);
         if (nowTick - g_lastPlagueSnapTick >= 500) {
@@ -6857,7 +7089,7 @@ static std::string BuildStatusJson() {
         "{\"ready\":%s,\"inWorld\":%s,\"heroEntity\":\"%llu\",\"insightMultiplier\":%.1f,"
         "\"bossHpMultiplier\":%.2f,\"enemyHpMultiplier\":%.2f,\"summonedCount\":%d,"
         "\"itemCount\":%zu,\"enchantCount\":%zu,\"localizedDone\":%d,\"localizedTotal\":%d,"
-        "\"version\":\"1.1.0\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
+        "\"version\":\"1.2.0\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
         g_catalogScanned ? "true" : "false",
         inWorld ? "true" : "false",
         (unsigned long long)hero,
@@ -7554,6 +7786,72 @@ static void HandleHttpClient(SOCKET sock) {
         } else {
             SendHttpResponse(sock, 200, "application/json; charset=utf-8", job.json);
         }
+    } else if (method == "GET" && fullPath == "/api/player-profile") {
+        uint64_t hero = g_liveHero.load(std::memory_order_acquire);
+        uint64_t lastTick = g_lastVerifiedTick.load(std::memory_order_acquire);
+        bool inWorld = (hero != 0) && (GetTickCount64() - lastTick < 5000);
+        int32_t lvl = g_livePlayerLevel.load(std::memory_order_acquire);
+        int32_t cap = g_livePlayerLevelCap.load(std::memory_order_acquire);
+        int32_t tot = g_livePlayerCopper.load(std::memory_order_acquire);
+        int32_t cruc = g_liveCrucibleCurrency.load(std::memory_order_acquire);
+        int32_t g = (tot >= 0) ? (tot / 10000) : 0;
+        int32_t s = (tot >= 0) ? ((tot / 100) % 100) : 0;
+        int32_t c = (tot >= 0) ? (tot % 100) : 0;
+        char buf[512];
+        snprintf(buf, sizeof(buf),
+            "{\"ok\":true,\"inWorld\":%s,\"level\":%d,\"levelCap\":%d,"
+            "\"totalCopper\":%d,\"gold\":%d,\"silver\":%d,\"copper\":%d,\"crucibleCurrency\":%d,"
+            "\"canReadGold\":%s,\"canModifyGold\":%s,\"canModifyLevel\":%s}",
+            inWorld ? "true" : "false", lvl, cap,
+            tot, g, s, c, cruc,
+            (tot >= 0) ? "true" : "false",
+            (g_fnInventoryAddGold || g_fnTryGetHeroInvComp) ? "true" : "false",
+            (g_fnTryGetLevelComp != nullptr) ? "true" : "false");
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", buf);
+    } else if (method == "POST" && fullPath == "/api/player-level") {
+        PlayerLevelJob job;
+        job.targetLevel = (int32_t)ExtractJsonInt64(body, "level", 1);
+        {
+            std::unique_lock<std::mutex> lk(g_profileJobMutex);
+            g_levelJobQueue.push_back(&job);
+            g_profileJobCv.wait_for(lk, std::chrono::milliseconds(3000), [&] { return job.done; });
+            if (!job.done) {
+                g_levelJobQueue.erase(std::remove(g_levelJobQueue.begin(), g_levelJobQueue.end(), &job), g_levelJobQueue.end());
+                job.ok = false;
+                job.message = "等待游戏模拟帧超时，请确认已进入游戏世界";
+            }
+        }
+        std::string resp = std::string("{\"ok\":") + (job.ok ? "true" : "false") +
+            ",\"message\":\"" + JsonEscape(job.message) +
+            "\",\"level\":" + std::to_string(g_livePlayerLevel.load(std::memory_order_acquire)) +
+            ",\"levelCap\":" + std::to_string(g_livePlayerLevelCap.load(std::memory_order_acquire)) + "}";
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", resp);
+    } else if (method == "POST" && fullPath == "/api/player-currency") {
+        PlayerCurrencyJob job;
+        std::string m = ExtractJsonString(body, "mode");
+        job.isAdd = (m == "add");
+        int64_t g = ExtractJsonInt64(body, "gold", 0);
+        int64_t s = ExtractJsonInt64(body, "silver", 0);
+        int64_t c = ExtractJsonInt64(body, "copper", 0);
+        job.copperAmount = g * 10000LL + s * 100LL + c;
+        {
+            std::unique_lock<std::mutex> lk(g_profileJobMutex);
+            g_currencyJobQueue.push_back(&job);
+            g_profileJobCv.wait_for(lk, std::chrono::milliseconds(3000), [&] { return job.done; });
+            if (!job.done) {
+                g_currencyJobQueue.erase(std::remove(g_currencyJobQueue.begin(), g_currencyJobQueue.end(), &job), g_currencyJobQueue.end());
+                job.ok = false;
+                job.message = "等待游戏模拟帧超时，请确认已进入游戏世界";
+            }
+        }
+        int32_t tot = g_livePlayerCopper.load(std::memory_order_acquire);
+        std::string resp = std::string("{\"ok\":") + (job.ok ? "true" : "false") +
+            ",\"message\":\"" + JsonEscape(job.message) +
+            "\",\"totalCopper\":" + std::to_string(tot) +
+            ",\"gold\":" + std::to_string(tot >= 0 ? (tot / 10000) : 0) +
+            ",\"silver\":" + std::to_string(tot >= 0 ? ((tot / 100) % 100) : 0) +
+            ",\"copper\":" + std::to_string(tot >= 0 ? (tot % 100) : 0) + "}";
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", resp);
     } else if (method == "POST" && fullPath == "/api/overlay-state") {
         bool vis = ExtractJsonBool(body, "visible", false);
         SetOverlayVisibleState(vis);
@@ -8252,6 +8550,73 @@ static DWORD WINAPI InitThread(LPVOID) {
             }
         }
     }
+
+    // 2h) Player Level & Currency API (v1.2.0: 100% dynamic IL2CPP reflection!)
+    g_fnGetPlayerLevelCap = (fn_GetPlayerLevelCap)FindMethod("", "Progression", "GetPlayerLevelCap", 1);
+    if (!g_fnGetPlayerLevelCap) g_fnGetPlayerLevelCap = (fn_GetPlayerLevelCap)FindMethodAnyClass("Quantum", "GetPlayerLevelCap", 1);
+    g_fnLevelGetLevel = (fn_LevelGetLevel)FindMethod("Quantum", "LevelComponent", "get_Level", 0);
+    g_fnInventoryAddGold = (fn_InventoryAddGold)FindMethod("Quantum", "InventoryAPI", "AddGold", 5);
+    g_fnInventoryRemoveGold = (fn_InventoryRemoveGold)FindMethod("Quantum", "InventoryAPI", "RemoveGold", 3);
+
+    // Dynamically inspect Quantum.LevelComponent field offsets (subtract 0x10 boxed ValueType header -> raw Quantum ECS offset)
+    std::string lvlFieldDump, invFieldDump;
+    if (const Il2CppClass* lvlCls = FindClass("Quantum", "LevelComponent")) {
+        void* fiter = nullptr;
+        while (const FieldInfo* fi = g_il2cpp.class_get_fields(lvlCls, &fiter)) {
+            int flags = g_il2cpp.field_get_flags(fi);
+            if (flags & 0x10) continue; // skip static
+            const char* fnm = g_il2cpp.field_get_name(fi);
+            size_t off = g_il2cpp.field_get_offset(fi);
+            if (!fnm || off < 0x10) continue;
+            size_t rawOff = off - 0x10;
+            char fbuf[96];
+            snprintf(fbuf, sizeof(fbuf), "%s=0x%zX ", fnm, rawOff);
+            lvlFieldDump += fbuf;
+            if (strcmp(fnm, "Level") == 0 || strcmp(fnm, "m_level") == 0 || strcmp(fnm, "BaseLevel") == 0) g_offLvlBase = rawOff;
+            else if (strcmp(fnm, "m_levelOffset") == 0 || strcmp(fnm, "LevelOffset") == 0) g_offLvlOffset = rawOff;
+            else if (strcmp(fnm, "m_experience") == 0 || strcmp(fnm, "Experience") == 0) { g_offLvlExp = rawOff; g_hasLvlExpOff = true; }
+        }
+    }
+    // Dynamically inspect Quantum.HeroInventoryComponent field offsets
+    if (const Il2CppClass* invCls = FindClass("Quantum", "HeroInventoryComponent")) {
+        void* fiter = nullptr;
+        while (const FieldInfo* fi = g_il2cpp.class_get_fields(invCls, &fiter)) {
+            int flags = g_il2cpp.field_get_flags(fi);
+            if (flags & 0x10) continue;
+            const char* fnm = g_il2cpp.field_get_name(fi);
+            size_t off = g_il2cpp.field_get_offset(fi);
+            if (!fnm || off < 0x10) continue;
+            size_t rawOff = off - 0x10;
+            if (invFieldDump.size() < 260) {
+                char fbuf[96];
+                snprintf(fbuf, sizeof(fbuf), "%s=0x%zX ", fnm, rawOff);
+                invFieldDump += fbuf;
+            }
+            if (strcmp(fnm, "Gold") == 0) g_offInvGold = rawOff;
+            else if (strcmp(fnm, "CrucibleCurrency") == 0) g_offInvCrucible = rawOff;
+        }
+    }
+    if (!lvlFieldDump.empty()) LogMsg("LevelComponent fields: %s", lvlFieldDump.c_str());
+    if (!invFieldDump.empty()) LogMsg("HeroInventoryComponent fields: %s", invFieldDump.c_str());
+    // Extract g_miSlotHeroInvComp & g_fnTryGetHeroInvComp from InventoryAPI::RemoveGold (same RIP pattern as 2e)
+    if (g_fnInventoryRemoveGold) {
+        const uint8_t* fn = (const uint8_t*)g_fnInventoryRemoveGold;
+        for (size_t i = 0x10; i < 0x120; ++i) {
+            if (fn[i] == 0x4C && fn[i + 1] == 0x8B && fn[i + 2] == 0x0D) {
+                for (size_t k = 7; k <= 28 && i + k + 5 < 0x140; ++k) {
+                    if (fn[i + k] == 0xE8) {
+                        g_miSlotHeroInvComp = (void**)ResolveRel32(fn + i + 3);
+                        g_fnTryGetHeroInvComp = (fn_TryGetComp)ResolveRel32(fn + i + k + 1);
+                        break;
+                    }
+                }
+                if (g_fnTryGetHeroInvComp) break;
+            }
+        }
+    }
+    LogMsg("PlayerProfile API: lvlCap=%p getLvl=%p addGold=%p remGold=%p tryInv=%p (lvlOff=0x%zX/0x%zX/0x%zX invGold=0x%zX)",
+           g_fnGetPlayerLevelCap, g_fnLevelGetLevel, g_fnInventoryAddGold, g_fnInventoryRemoveGold, g_fnTryGetHeroInvComp,
+           g_offLvlBase, g_offLvlOffset, g_offLvlExp, g_offInvGold);
 
     // 2g) Extract g_fnGetEnchantmentsConfig from EnchantmentsAPI::GetGemFusion
     if (void* pGemFus = FindMethod("Quantum", "EnchantmentsAPI", "GetGemFusion", 3)) {
