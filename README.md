@@ -32,13 +32,17 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.0.0） | 适用场景 |
+| 模块 | 压缩包下载（v1.1.0） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.0.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedInsightMod-v1.0.0.zip) | **单人国度**刷装备、洗词条、调难度/瘟疫、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.0.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedDifficultyLock-v1.0.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.0.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.0.0/WickedInfiniteLives-v1.0.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.1.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedInsightMod-v1.1.0.zip) | **单人国度**刷装备、洗词条、调难度/瘟疫、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.1.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedDifficultyLock-v1.1.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.1.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.1.0/WickedInfiniteLives-v1.1.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
-> 💡 三个模块共用同一个 `version.dll` 通用加载器，可以**任意自由组合共存**，直接覆盖 `version.dll` 即可。
+> 💡 **多 Mod 长期无冲突兼容（v1.1.0 架构升级）**：
+> - 本套件已全面改用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
+> - **彻底释放 `version.dll`**：与 [**nrfw-zh 简繁汉化补丁**](https://github.com/Venompool888/nrfw-zh)（`version.dll`）、**MelonLoader**（`version.dll`）、**BepInEx**（`winhttp.dll`）、**ReShade / Special K**（`dxgi.dll` / `d3d11.dll` / `winmm.dll`）**100% 原生共存、互不覆盖**！
+> - 同时内置可选链式加载（如未来遇到其他使用 `hid.dll` 的 Mod，将其重命名为 `hid_chain.dll` 放同目录即可自动链式共存）。
+> - 从 `v1.0.0` 自动升级到 `v1.1.0` 时，`WickedUpdater.exe` 会智能识别并仅清理本修改器自己的旧版 `version.dll`，**绝不误删第三方汉化补丁的 `version.dll`**！
 
 ---
 
@@ -58,7 +62,7 @@
 - **完整 BD 快照存盘 & 6 套 AI 脑测预设**：一键保存/复原当前全身配装、宝石、符文、特质与塞利姆核心至 `WickedBuilds.json`（更新修改器时自动保留不覆盖）。
 
 ### 2. 自动更新检查 & 崩溃自救更新进程（`WickedUpdater.exe`）
-- **启动自动检查更新**：每次启动游戏时，`version.dll` 会抢在加载修改器核心之前，先拉起独立的 `WickedUpdater.exe` 守护进程，并在后台检查 GitHub Releases 最新版本。
+- **启动自动检查更新**：每次启动游戏时，`hid.dll` 会抢在加载修改器核心之前，先拉起独立的 `WickedUpdater.exe` 守护进程，并在后台检查 GitHub Releases 最新版本。
 - **发现新版一键自动下载安装**：
   - 检测到新版本时，会自动弹窗提示并在 `F7` 面板顶部展示金色更新横幅；
   - 确认更新后自动从 GitHub（支持国内加速线路自动回退）下载最新压缩包、等待或关闭游戏解除 DLL 占用、完成无损替换（**绝不覆盖你的 `WickedBuilds.json` 存档**）。
@@ -77,7 +81,7 @@
 
 1. **退出游戏**，并建议先备份存档目录（见顶部注意事项）。
 2. 在 Steam 右键《恶意不息》→ **管理 → 浏览本地文件**，打开游戏根目录（能看到 `NoRestForTheWicked.exe`）。
-3. 将下载的压缩包内全部文件解压复制到游戏根目录（如已有旧版 `version.dll` 直接覆盖）。
+3. 将下载的压缩包内全部文件解压复制到游戏根目录（v1.1.0 使用 `hid.dll`，不会覆盖汉化补丁的 `version.dll`；若曾安装本修改器旧版 `v1.0.0`，请删除旧的 `version.dll` 或直接运行 `检查更新.bat` 自动无损迁移）。
 4. 启动游戏：
    - **主修改器**：进入单人国度后按 **`F7`** 或 **`Home`** 呼出面板；想切换纯净原版联机时退出游戏双击 **`开关修改器.bat`** 即可。
    - **联机补丁**：房主和队友各自复制进游戏根目录即可自动生效（可查看生成的 `.log` 确认注入状态）。
@@ -87,7 +91,7 @@
 ## 🛠️ 从源码编译（开发者）
 
 项目所有核心源码均位于 [`src/`](src/) 目录：
-- `src/version_proxy.cpp` & `src/version.def` — `version.dll` 通用代理加载器 + 崩溃守护进程拉起器
+- `src/hid_proxy.cpp` & `src/hid.def` — `hid.dll` 无冲突通用代理加载器 + 崩溃守护进程拉起器（不占用 `version.dll` / `winhttp.dll` / `dxgi.dll`）
 - `src/WickedInsightMod.cpp` — 核心 IL2CPP 动态反射注入与本地 HTTP API (`127.0.0.1:19835`)
 - `src/WickedTrainerOverlay.cs` — Edge WebView2 无边框游戏内悬浮面板
 - `src/WickedTrainerUI.html` — 修改器前端单页界面（含 GitHub 自动更新检测横幅）

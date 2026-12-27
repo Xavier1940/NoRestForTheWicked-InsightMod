@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ==================================================
-echo   《恶意不息》内置修改器 · 一键开关工具
+echo   《恶意不息》内置修改器 · 一键开关工具 (hid.dll)
 echo ==================================================
 echo.
 
@@ -12,19 +12,19 @@ if exist "WickedInsightMod.dll" (
     if exist "WickedInsightMod.dll.disabled" del /f /q "WickedInsightMod.dll.disabled" >nul 2>&1
     ren "WickedInsightMod.dll" "WickedInsightMod.dll.disabled"
     if not exist "WickedDifficultyLock.dll" if not exist "WickedInfiniteLives.dll" (
-        if exist "version.dll" (
-            if exist "version.dll.disabled" del /f /q "version.dll.disabled" >nul 2>&1
-            ren "version.dll" "version.dll.disabled"
+        if exist "hid.dll" (
+            if exist "hid.dll.disabled" del /f /q "hid.dll.disabled" >nul 2>&1
+            ren "hid.dll" "hid.dll.disabled"
         )
-        echo [状态] 已切换为：纯净原版（修改器已关闭）
+        echo [状态] 已切换为：关闭修改器（绝不影响汉化补丁 version.dll 等其他 Mod）
     ) else (
         echo [状态] 已关闭内置修改器（其他联机补丁仍保持开启）
     )
     echo [提示] 退出游戏重新启动后生效。
 ) else if exist "WickedInsightMod.dll.disabled" (
     ren "WickedInsightMod.dll.disabled" "WickedInsightMod.dll"
-    if exist "version.dll.disabled" (
-        if not exist "version.dll" ren "version.dll.disabled" "version.dll"
+    if exist "hid.dll.disabled" (
+        if not exist "hid.dll" ren "hid.dll.disabled" "hid.dll"
     )
     echo [状态] 已切换为：修改器已开启
     echo [提示] 启动游戏后，按 F7 或 Home 打开修改器面板。
@@ -35,4 +35,3 @@ if exist "WickedInsightMod.dll" (
 
 echo.
 pause
-

@@ -468,10 +468,18 @@ namespace WickedUpdater
                                      File.Exists(Path.Combine(_appDir, "WickedInfiniteLives.dll"));
                 if (!hasOtherPatch)
                 {
-                    string ver = Path.Combine(_appDir, "version.dll");
-                    string verDis = Path.Combine(_appDir, "version.dll.disabled");
-                    if (File.Exists(ver))
+                    string hid = Path.Combine(_appDir, "hid.dll");
+                    string hidDis = Path.Combine(_appDir, "hid.dll.disabled");
+                    if (File.Exists(hid))
                     {
+                        if (File.Exists(hidDis)) File.Delete(hidDis);
+                        File.Move(hid, hidDis);
+                    }
+                    // Also disable our own legacy v1.0.0 version.dll if present (NEVER touch third-party version.dll like nrfw-zh!)
+                    string ver = Path.Combine(_appDir, "version.dll");
+                    if (IsOwnLegacyVersionDll(ver))
+                    {
+                        string verDis = Path.Combine(_appDir, "version.dll.disabled");
                         if (File.Exists(verDis)) File.Delete(verDis);
                         File.Move(ver, verDis);
                     }
@@ -592,7 +600,18 @@ namespace WickedUpdater
 
                     // Clean disabled markers if updating from disabled state
                     TryDelete(Path.Combine(_appDir, "WickedInsightMod.dll.disabled"));
-                    TryDelete(Path.Combine(_appDir, "version.dll.disabled"));
+                    TryDelete(Path.Combine(_appDir, "hid.dll.disabled"));
+
+                    // If migrating from our old v1.0.0 (version.dll) to v1.1.0+ (hid.dll), safely remove ONLY our own old version.dll
+                    // so third-party version.dll mods (e.g. nrfw-zh Chinese patch, MelonLoader) are NEVER overwritten or touched!
+                    bool pkgHasHid = File.Exists(Path.Combine(payloadRoot, "hid.dll"));
+                    if (pkgHasHid)
+                    {
+                        string oldVer = Path.Combine(_appDir, "version.dll");
+                        if (IsOwnLegacyVersionDll(oldVer)) TryDelete(oldVer);
+                        string oldVerDis = Path.Combine(_appDir, "version.dll.disabled");
+                        if (IsOwnLegacyVersionDll(oldVerDis)) TryDelete(oldVerDis);
+                    }
 
                     string selfExeName = Path.GetFileName(Application.ExecutablePath);
                     string deferredSelfNew = null;
@@ -666,11 +685,11 @@ namespace WickedUpdater
 
         private static string FindPayloadRoot(string extDir)
         {
-            if (File.Exists(Path.Combine(extDir, "WickedInsightMod.dll")) || File.Exists(Path.Combine(extDir, "version.dll")))
+            if (File.Exists(Path.Combine(extDir, "WickedInsightMod.dll")) || File.Exists(Path.Combine(extDir, "hid.dll")))
                 return extDir;
             foreach (string sub in Directory.GetDirectories(extDir, "*", SearchOption.AllDirectories))
             {
-                if (File.Exists(Path.Combine(sub, "WickedInsightMod.dll")) || File.Exists(Path.Combine(sub, "version.dll")))
+                if (File.Exists(Path.Combine(sub, "WickedInsightMod.dll")) || File.Exists(Path.Combine(sub, "hid.dll")))
                     return sub;
             }
             return extDir;
@@ -679,6 +698,20 @@ namespace WickedUpdater
         private static void TryDelete(string p)
         {
             try { if (File.Exists(p)) File.Delete(p); } catch { }
+        }
+
+        private static bool IsOwnLegacyVersionDll(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                var fi = new FileInfo(path);
+                if (fi.Length > 262144) return false; // our tiny proxy is ~18KB
+                byte[] bytes = File.ReadAllBytes(path);
+                string ascii = Encoding.ASCII.GetString(bytes);
+                return ascii.IndexOf("WickedInsightMod.dll", StringComparison.Ordinal) >= 0;
+            }
+            catch { return false; }
         }
 
         private void FinishWithError(string msg)
@@ -713,7 +746,7 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.0.0";
+            return "1.1.0";
         }
 
         private static void WriteUpdateStatusJson(string dir, string localVer, ReleaseInfo rel, string err)

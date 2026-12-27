@@ -1,4 +1,4 @@
-《恶意不息 / No Rest for the Wicked》PTR 联机最高难度锁定补丁 v1.0
+《恶意不息 / No Rest for the Wicked》PTR 联机最高难度锁定补丁 v1.1.0
 ================================================================
 
 【功能说明】
@@ -11,8 +11,8 @@
 1. 退出游戏。
 2. 在 Steam 中右键《恶意不息》→ 管理 → 浏览本地文件，打开游戏根目录
    （里面能看到 NoRestForTheWicked.exe）。
-3. 将本压缩包里的以下文件直接复制到游戏根目录：
-   - version.dll
+3. 将本压缩包里的以下文件直接复制到游戏根目录（v1.1.0 起改用 hid.dll，绝不覆盖汉化补丁 version.dll）：
+   - hid.dll
    - WickedDifficultyLock.dll
    - 开关难度锁定.bat（可选，用于一键开关/还原纯净版）
 4. 启动游戏进入联机国度即可自动生效。
@@ -32,4 +32,4 @@
 
 【卸载 / 恢复纯净版】
 退出游戏后，双击「开关难度锁定.bat」一键关闭，或直接删除
-version.dll 和 WickedDifficultyLock.dll 即可恢复 100% 纯净原版。
+hid.dll 和 WickedDifficultyLock.dll 即可恢复纯净原版（不影响汉化补丁）。
