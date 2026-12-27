@@ -766,7 +766,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.0</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.1</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -921,7 +921,7 @@ for (const f of FACTIONS) {
 }
 
 const CATEGORIES = [
-  { key: 'class_insight', label: '洞察 · 国度与瘟疫' },
+  { key: 'class_insight', label: '塞利姆·洞察·国度与瘟疫' },
   { key: 'boss_summon', label: 'Boss 召唤 · 随地' },
   { key: 'build_loadouts', label: 'BD 配装 · 一键换装' },
   { key: 'weapon', label: '武器 · 职业' },
@@ -1010,7 +1010,7 @@ let bdCaptureName = '';
 let bdCaptureDesc = '';
 let bdApplyBusy = false;
 
-let playerProfileState = { inWorld: false, level: 0, levelCap: 30, totalCopper: -1, gold: 0, silver: 0, copper: 0, crucibleCurrency: 0, canReadGold: false, canModifyGold: false, canModifyLevel: false };
+let playerProfileState = { inWorld: false, level: 0, levelCap: 30, totalCopper: -1, gold: 0, silver: 0, copper: 0, crucibleCurrency: 0, cerimCoreCount: 0, canUnlockAllCores: false, canReadGold: false, canModifyGold: false, canModifyLevel: false };
 let profileLevelDraft = '';
 let profileGoldDraft = '';
 let profileSilverDraft = '';
@@ -1775,9 +1775,28 @@ async function applyPlayerCurrencyNow(mode, gold, silver, copper) {
   }
 }
 
+async function unlockAllCerimCoresNow() {
+  try {
+    const r = await fetch(`${API}/api/cerim-cores/unlock-all`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const d = await r.json();
+    if (d.ok) {
+      showToast(d.message || '已一键解锁全部塞利姆核心');
+      fetchPlayerProfileState(false);
+    } else {
+      showToast(d.message || '解锁塞利姆核心失败', true);
+    }
+  } catch {
+    showToast('连接修改器服务失败', true);
+  }
+}
+
 function renderClassInsightPanel(box) {
   document.getElementById('subPanelHost').innerHTML = '';
-  document.getElementById('resultCount').textContent = '角色 · 难度 · 瘟疫 · 24职业';
+  document.getElementById('resultCount').textContent = '塞利姆 · 角色 · 难度 · 瘟疫 · 24职业';
   box.className = 'item-list sets-mode';
 
   const curCid = classInsightState.currentClass || 0;
@@ -1826,6 +1845,13 @@ function renderClassInsightPanel(box) {
         <button class="chip-btn" data-addgold="10">+10金</button>
         <button class="chip-btn" data-addgold="100">+100金</button>
         <button class="chip-btn" data-addgold="1000">+1000金</button>
+      </div>
+      <div class="ci-form-row" style="gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid rgba(186,154,100,.14);justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-family:var(--font-serif);font-size:12.5px;color:var(--ivory-dim)">塞利姆核心：</span>
+          <button class="btn btn-primary" id="btnUnlockAllCerimCores" style="height:30px;padding:0 14px;flex:0 0 auto;font-size:12px">✨ 一键解锁全部塞利姆核心${playerProfileState.cerimCoreCount > 0 ? ` (${playerProfileState.cerimCoreCount}个)` : ''}</button>
+        </div>
+        <span style="font-size:11.5px;color:var(--stone)">含商店与 Boss 灵液核心（不影响后续商店流程）。注：另有 4 个核心受大世界宝箱/世界事件（3 宝箱锁）或阵营特质（1 手掌锁）前置条件影响，为防影响任务进度不强改世界事件，后续达成条件即自动可用。</span>
       </div>
     </div>
 
@@ -1953,6 +1979,17 @@ function renderClassInsightPanel(box) {
   box.querySelectorAll('[data-addgold]').forEach(b => {
     b.addEventListener('click', () => applyPlayerCurrencyNow('add', Number(b.dataset.addgold), 0, 0));
   });
+  const btnUnlockCores = document.getElementById('btnUnlockAllCerimCores');
+  if (btnUnlockCores) {
+    btnUnlockCores.addEventListener('click', () => {
+      openConfirmModal({
+        title: '一键解锁全部塞利姆核心',
+        message: '确认立即为当前角色解锁全部塞利姆核心（含商店与 Boss 灵液核心）吗？底层仅调用原生接口写入已拥有列表，不影响后续商店流程。注意：有 4 个核心受大世界宝箱/世界事件（3 宝箱锁）或阵营特质（1 手掌锁）前置条件影响，达成前不会显示效果，为防破坏任务进度不强改世界事件；建议在单人国度操作并返回主菜单保存。',
+        confirmText: '立即全部解锁',
+        onConfirm: () => unlockAllCerimCoresNow()
+      });
+    });
+  }
 
   box.querySelectorAll('[data-setdiff]').forEach(b => {
     b.addEventListener('click', () => setRealmDifficulty(Number(b.dataset.setdiff)));
@@ -2030,20 +2067,25 @@ function renderBossInspector(b) {
   const enemyHpMult = Number(bossListState.enemyHpMultiplier || 1);
   const activeMult = b.isBoss ? hpMult : enemyHpMult;
   const summonedList = bossListState.summoned || [];
+  const stateBadge = b.variantTag || '常规实体';
+  const stateExplain = b.variantDesc || `该实体状态：${stateBadge}`;
+  const cleanPath = (b.path && !b.path.startsWith('[')) ? b.path : ((b.npcPath && !b.npcPath.startsWith('[')) ? b.npcPath : ((b.spawnerPath && !b.spawnerPath.startsWith('[')) ? b.spawnerPath : b.id));
   let html = `<div class="tooltip-card rar-${rar}">
     <div>
       <div class="det-name r${rar}">${escapeHtml(b.name || b.id)}</div>
       ${b.enName && b.enName !== b.name ? `<div style="font-size:11.5px;color:var(--stone);margin-top:2px">${escapeHtml(b.enName)}</div>` : ''}
-      <div class="det-subtitle">${b.isBoss ? '首领 Boss' : '普通 / 精英敌人'} ｜ ${escapeHtml(etLabel)}</div>
+      <div class="det-subtitle">${b.isBoss ? '首领 Boss' : '普通 / 精英敌人'} ｜ ${escapeHtml(etLabel)} ｜ <strong style="color:#9ad7f5">${escapeHtml(stateBadge)}</strong></div>
     </div>
     <div class="det-badges">
       ${b.isBoss ? `<span class="badge gold">首领 Boss</span>` : `<span class="badge">敌人</span>`}
+      <span class="badge" style="color:#9ad7f5;border-color:rgba(120,192,235,.45);background:rgba(46,96,134,.22)">${escapeHtml(stateBadge)}</span>
       <span class="badge">最高 Lv.60</span>
       <span class="badge${activeMult !== 1 ? ' gold' : ''}">${b.isBoss ? 'Boss 血量' : '普通敌人血量'} ${formatMultLabel(activeMult)}</span>
     </div>
     <div class="wicked-hr"></div>
-    <div class="det-desc">点击下方按钮将在你当前角色身边 2~3 米可用地面直接召唤该目标，并自动进入战斗状态（击败可正常获得经验与掉落）。打不过时可随时一键安全消除已召唤实体，不影响主线与存档。</div>
-    <div class="det-id">${escapeHtml(b.path || b.id)} · Spawner ${b.spawnerGuid}</div>
+    <div style="font-size:12px;color:#ebd8ac;background:rgba(196,154,78,.1);border:1px solid rgba(196,154,78,.28);border-radius:4px;padding:7px 9px;line-height:1.55;margin-bottom:8px">📌 <strong style="color:#9ad7f5">${escapeHtml(stateBadge)}</strong>：${escapeHtml(stateExplain)}</div>
+    <div class="det-desc">点击下方按钮将在你当前角色身边 2~3 米可用地面直接召唤该目标，并自动进入战斗状态（击败可正常获得经验与掉落）。打不过时可随时一键安全队列消除已召唤实体，不影响主线与存档。</div>
+    <div class="det-id">资产标识：${escapeHtml(cleanPath)} · Spawner ${b.spawnerGuid}</div>
   </div>
   <div class="panel-card">
     <div class="panel-title"><span>召唤参数配置</span><span style="font-size:11px;color:var(--stone);font-weight:400">支持 Lv.1 ~ Lv.60</span></div>
@@ -2136,7 +2178,7 @@ function renderBossSummonPanel(box) {
   const filtered = allNpcs.filter(b => {
     if (bossOnlyFilter && !b.isBoss) return false;
     if (searchTerm) {
-      const hay = ((b.name || '') + ' ' + (b.enName || '') + ' ' + (b.id || '') + ' ' + (b.path || '') + ' ' + (b.enemyTypeName || '')).toLowerCase();
+      const hay = ((b.name || '') + ' ' + (b.enName || '') + ' ' + (b.id || '') + ' ' + (b.path || '') + ' ' + (b.spawnerPath || '') + ' ' + (b.variantTag || '') + ' ' + (b.variantDesc || '') + ' ' + (b.enemyTypeName || '')).toLowerCase();
       if (!hay.includes(searchTerm)) return false;
     }
     return true;
@@ -2238,12 +2280,16 @@ function renderBossSummonPanel(box) {
     const sel = selectedBoss && selectedBoss.spawnerGuid === b.spawnerGuid ? ' selected' : '';
     const tag = b.enemyTypeName || (b.isBoss ? 'Boss' : 'Enemy');
     const enSub = (b.enName && b.enName !== b.name) ? (b.enName + ' · ') : '';
+    const varChip = b.variantTag
+      ? `<span style="font-size:10.5px;color:#9ad7f5;background:rgba(46,96,134,.24);border:1px solid rgba(120,192,235,.35);border-radius:3px;padding:1px 6px;font-weight:600">${escapeHtml(b.variantTag)}</span>`
+      : '';
+    const shortDisp = (b.id && !b.id.startsWith('[')) ? b.id : ((b.npcPath && !b.npcPath.startsWith('[')) ? b.npcPath : b.id);
     html += `<div class="item-card${b.isBoss ? ' uniq' : ''}${sel}" data-spguid="${b.spawnerGuid}">
       <div class="ic-top">
         <div class="ic-name">${escapeHtml(b.name || b.id)}</div>
         <span class="ic-tag${b.isBoss ? ' uniq' : ''}">${escapeHtml(tag)}</span>
       </div>
-      <div class="ic-sub">${escapeHtml(enSub + b.id)}</div>
+      <div class="ic-sub" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">${varChip}<span>${escapeHtml(enSub + shortDisp)}</span></div>
       <div class="row" style="margin-top:6px;justify-content:space-between">
         <span style="font-size:11px;color:var(--stone)">Lv.${bossSummonLevel} · 身边空地生成</span>
         <button class="chip-btn active" data-quickboss="${b.spawnerGuid}" style="padding:3px 10px;font-size:11.5px">⚔️ 召唤</button>
@@ -3650,7 +3696,7 @@ function openConfirmModal({ title, message, confirmText = '确定', danger = fal
 // ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.2.0';
+const LOCAL_MOD_VERSION = '1.2.1';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {

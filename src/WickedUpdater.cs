@@ -746,7 +746,7 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.2.0";
+            return "1.2.1";
         }
 
         private static void WriteUpdateStatusJson(string dir, string localVer, ReleaseInfo rel, string err)

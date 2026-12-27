@@ -27,7 +27,7 @@ echo [6/6] Compiling WickedUpdater.exe ...
 "%CSC%" /nologo /target:winexe /optimize+ /platform:x64 /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /out:"%OUT%\WickedUpdater.exe" src\WickedUpdater.cs || goto :err
 
 copy /y src\WickedTrainerUI.html "%OUT%\WickedTrainerUI.html" >nul
-echo 1.2.0> "%OUT%\version.txt"
+echo 1.2.1> "%OUT%\version.txt"
 
 echo.
 echo [SUCCESS] All binaries built in %OUT%

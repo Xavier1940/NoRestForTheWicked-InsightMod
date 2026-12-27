@@ -87,6 +87,7 @@ typedef bool (*fn_class_is_valuetype)(const Il2CppClass*);
 typedef void (*fn_free)(void*);
 typedef void* (*fn_thread_attach)(Il2CppDomain*);
 typedef void (*fn_thread_detach)(void*);
+typedef void* (*fn_runtime_invoke)(const MethodInfo*, void*, void**, void**);
 
 struct Il2CppApi {
     fn_domain_get domain_get = nullptr;
@@ -115,6 +116,7 @@ struct Il2CppApi {
     fn_free il2cpp_free = nullptr;
     fn_thread_attach thread_attach = nullptr;
     fn_thread_detach thread_detach = nullptr;
+    fn_runtime_invoke runtime_invoke = nullptr;
 };
 static Il2CppApi g_il2cpp;
 static uintptr_t g_gaBase = 0;
@@ -306,6 +308,15 @@ typedef uint8_t (*fn_CoreSetAtSlot)(void* frame, uint64_t hero, int32_t slotInde
 typedef void (*fn_CoreSignalChanged)(void* sigObj, uint64_t hero, void* methodInfo);
 typedef void (*fn_CoreEventChanged)(void* eventsObj, uint64_t hero, void* methodInfo);
 typedef int64_t (*fn_SmallRefRuneToGuid)(uint16_t* smallRefPtr, void* frame, void* methodInfo);
+typedef int32_t (*fn_FrameSafeDestroy)(void* frame, uint64_t entity, void* methodInfo);
+typedef uint8_t (*fn_FrameDestroyPending)(void* frame, uint64_t entity, void* methodInfo);
+typedef Il2CppString* (*fn_FrameFindAssetName)(void* frame, int64_t assetGuid, void* methodInfo);
+typedef void (*fn_DebugUnlockAllCores2)(void* frame, uint64_t hero, void* methodInfo);
+typedef void (*fn_DebugUnlockAllCores3)(void* frame, uint64_t hero, int32_t arg3, void* methodInfo);
+typedef uint8_t (*fn_TryResearchAllIchors2)(void* frame, uint64_t hero, void* methodInfo);
+typedef void (*fn_GrantCoreCurrency3)(void* frame, uint64_t hero, int32_t amount, void* methodInfo);
+typedef uint8_t (*fn_TryPurchaseCore3)(void* frame, uint64_t hero, int64_t coreGuid, void* methodInfo);
+typedef uint8_t (*fn_TryUnlockCoreFromIchor3)(void* frame, uint64_t hero, int64_t coreGuid, void* methodInfo);
 
 struct QZeroStatModifierRaw {
     int64_t A;
@@ -349,6 +360,10 @@ static fn_GetSpawnSite g_fnGetSpawnSite = nullptr;
 static fn_SpawnNpcNearPos g_fnSpawnNpcNearPos = nullptr;
 static fn_FrameExists g_fnFrameExists = nullptr;
 static fn_FrameDestroy g_fnFrameDestroy = nullptr;
+static fn_FrameSafeDestroy g_fnFrameSafeDestroy = nullptr;
+static fn_FrameDestroyPending g_fnFrameDestroyPending = nullptr;
+static fn_FrameFindAssetName g_fnFrameFindAssetName = nullptr;
+static const MethodInfo* g_miFrameFindAssetName = nullptr;
 static fn_GetNpcData g_fnGetNpcData = nullptr;
 static fn_TryGetComp g_fnTryGetLevelComp = nullptr;
 static fn_TryGetComp g_fnTryGetStatsComp = nullptr;
@@ -377,13 +392,19 @@ static void** g_miSlotEquipComp = nullptr;
 static void** g_miSlotWeaponComp = nullptr;
 static void** g_miSlotTryGetEntityView = nullptr;
 
-// Player Level & Currency dynamic IL2CPP globals (v1.2.0)
+// Player Level, Currency & Cerim Core Unlock dynamic IL2CPP globals
 static fn_TryGetComp g_fnTryGetHeroInvComp = nullptr;
 static void** g_miSlotHeroInvComp = nullptr;
 static fn_GetPlayerLevelCap g_fnGetPlayerLevelCap = nullptr;
 static fn_LevelGetLevel g_fnLevelGetLevel = nullptr;
 static fn_InventoryAddGold g_fnInventoryAddGold = nullptr;
 static fn_InventoryRemoveGold g_fnInventoryRemoveGold = nullptr;
+static void* g_fnDebugUnlockAllCores = nullptr;
+static int g_debugUnlockAllCoresParams = 0;
+static fn_TryResearchAllIchors2 g_fnTryResearchAllIchors = nullptr;
+static fn_GrantCoreCurrency3 g_fnGrantCoreCurrency = nullptr;
+static fn_TryPurchaseCore3 g_fnTryPurchaseCore = nullptr;
+static fn_TryUnlockCoreFromIchor3 g_fnTryUnlockCoreFromIchor = nullptr;
 static size_t g_offLvlBase = 0x10;
 static size_t g_offLvlOffset = 0x14;
 static size_t g_offLvlExp = 0x00;
@@ -411,10 +432,17 @@ struct PlayerCurrencyJob {
     bool ok = false;
     std::string message;
 };
+struct UnlockAllCoresJob {
+    bool done = false;
+    bool ok = false;
+    int32_t unlockedCount = 0;
+    std::string message;
+};
 static std::mutex g_profileJobMutex;
 static std::condition_variable g_profileJobCv;
 static std::vector<PlayerLevelJob*> g_levelJobQueue;
 static std::vector<PlayerCurrencyJob*> g_currencyJobQueue;
+static std::vector<UnlockAllCoresJob*> g_unlockCoresQueue;
 
 static inline void* ReadInitMiSlot(void** slot) {
     if (!slot) return nullptr;
@@ -1130,7 +1158,10 @@ struct CerimCoreRecord {
     std::string nameZh;
     std::string descZh;
     int32_t capacityCost = 1;
+    int32_t unlockCost = 0;
     bool hideFromShop = false;
+    bool hasUnlockIchor = false;
+    bool hasExtraCond = false;
     bool localized = false;
 };
 
@@ -1163,11 +1194,14 @@ struct NpcSpawnerRecord {
     int64_t spawnerGuid = 0;
     int64_t npcGuid = 0;
     int64_t entityGuid = 0;
+    std::string spawnerPath;
     std::string npcPath;
     std::string entityPath;
     std::string shortId;
     std::string nameZh;
     std::string nameEn;
+    std::string variantTag;
+    std::string variantDesc;
     int32_t enemyType = 0;
     std::string enemyTypeName;
     bool isBoss = false;
@@ -1461,18 +1495,30 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
     if (count > 200000) return;
     void** arr = (void**)((uintptr_t)allAssets->items + 0x20);
 
-    // Resolve AttributeCoreMeta field offsets dynamically (verified PTR 36880: CapacityCost=+0x14, HideFromShop=+0x2C)
+    // Resolve AttributeCoreMeta field offsets dynamically (verified PTR: CapacityCost=+0x14, UnlockCurrencyCosts=+0x28, HideFromShop=+0x2C, UnlockIchorItem=+0x30, ExtraConditions=+0x38)
     size_t coreCostOff = 0x14;
+    size_t coreUnlockCostOff = 0x28;
     size_t coreHideOff = 0x2C;
+    size_t coreIchorOff = 0x30;
+    size_t coreExtraCondOff = 0x38;
     if (const Il2CppClass* acmKlass = FindClass("Quantum", "AttributeCoreMeta")) {
         void* fiter = nullptr;
+        std::string acmDump;
         while (auto f = g_il2cpp.class_get_fields(acmKlass, &fiter)) {
             if (g_il2cpp.field_get_flags(f) & 0x10) continue;
             const char* fn = g_il2cpp.field_get_name(f);
+            size_t fo = g_il2cpp.field_get_offset(f);
             if (!fn) continue;
-            if (strcmp(fn, "CapacityCost") == 0) coreCostOff = g_il2cpp.field_get_offset(f);
-            else if (strcmp(fn, "HideFromShop") == 0) coreHideOff = g_il2cpp.field_get_offset(f);
+            char fb[64];
+            snprintf(fb, sizeof(fb), "%s=0x%zX ", fn, fo);
+            if (acmDump.size() < 240) acmDump += fb;
+            if (strcmp(fn, "CapacityCost") == 0) coreCostOff = fo;
+            else if (strcmp(fn, "UnlockCurrencyCosts") == 0) coreUnlockCostOff = fo;
+            else if (strcmp(fn, "HideFromShop") == 0) coreHideOff = fo;
+            else if (strcmp(fn, "UnlockIchorItem") == 0) coreIchorOff = fo;
+            else if (strstr(fn, "ExtraCondition") != nullptr || strstr(fn, "extraCondition") != nullptr) coreExtraCondOff = fo;
         }
+        LogMsg("AttributeCoreMeta fields: %s", acmDump.c_str());
     }
 
     std::vector<ItemRecord> items;
@@ -1551,7 +1597,11 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
                         if (mcn && strcmp(mcn, "AttributeCoreMeta") == 0) {
                             int32_t cost = *(int32_t*)((uintptr_t)mobj + coreCostOff);
                             if (cost < 1 || cost > 10) cost = 1;
+                            int32_t unlockCost = *(int32_t*)((uintptr_t)mobj + coreUnlockCostOff);
                             bool hideShop = (*(uint8_t*)((uintptr_t)mobj + coreHideOff)) != 0;
+                            int64_t ichorGuid = *(int64_t*)((uintptr_t)mobj + coreIchorOff);
+                            Il2CppListHeader* extraList = *(Il2CppListHeader**)((uintptr_t)mobj + coreExtraCondOff);
+                            bool hasExtra = (extraList && (uintptr_t)extraList > 0x10000 && extraList->size > 0 && extraList->size <= 64);
                             std::string mpath = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)obj + 0x10));
                             CerimCoreRecord cr;
                             cr.guid = modGuid;
@@ -1560,7 +1610,10 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
                             cr.shortId = BaseNameFromPath(mpath);
                             cr.nameZh = cr.shortId;
                             cr.capacityCost = cost;
+                            cr.unlockCost = unlockCost;
                             cr.hideFromShop = hideShop;
+                            cr.hasUnlockIchor = (ichorGuid != 0);
+                            cr.hasExtraCond = hasExtra;
                             cerimCores.push_back(std::move(cr));
                             break;
                         }
@@ -2265,26 +2318,208 @@ static void Hook_UpdatePendingLoads(void* thisAssetCtx, void* methodInfo) {
                 }
             };
             int cnt = 0;
+            auto isRealAssetPath = [](const std::string& s) -> bool {
+                return !s.empty() && s[0] != '[';
+            };
+            // Inspect child AssetRef fields on NpcData/EntityData to recover variant names (e.g. PlagueSystem, Bounty, Uber, Mounted, BerserkBig/Small) even when top-level path is hex!
+            auto collectChildAssetHints = [&](void* obj, std::string& outHints) {
+                if (!obj || (uintptr_t)obj < 0x10000 || !g_fnFindWrapperImpl) return;
+                const Il2CppClass* k = g_il2cpp.object_get_class(obj);
+                for (int up = 0; k && up < 6; ++up) {
+                    void* iter = nullptr;
+                    while (auto f = g_il2cpp.class_get_fields(k, &iter)) {
+                        if (g_il2cpp.field_get_flags(f) & 0x10) continue;
+                        const Il2CppType* ft = g_il2cpp.field_get_type(f);
+                        char* tn = ft ? g_il2cpp.type_get_name(ft) : nullptr;
+                        if (!tn) continue;
+                        bool isAssetRef = (strstr(tn, "AssetRef") != nullptr && strstr(tn, "List") == nullptr && strstr(tn, "[]") == nullptr);
+                        g_il2cpp.il2cpp_free(tn);
+                        if (!isAssetRef) continue;
+                        int64_t refGuid = *(int64_t*)((uintptr_t)obj + g_il2cpp.field_get_offset(f));
+                        if (refGuid == 0) continue;
+                        void* rw = g_fnFindWrapperImpl(thisAssetCtx, refGuid, nullptr);
+                        if (!rw || (uintptr_t)rw < 0x10000) continue;
+                        std::string rp = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)rw + 0x10));
+                        if (isRealAssetPath(rp)) {
+                            std::string bn = BaseNameFromPath(rp);
+                            if (!bn.empty() && outHints.find(bn) == std::string::npos && outHints.size() < 420) {
+                                if (!outHints.empty()) outHints += " ";
+                                outHints += bn;
+                            }
+                        }
+                    }
+                    k = g_il2cpp.class_get_parent(k);
+                }
+            };
+            auto classifyBossVariant = [&](NpcSpawnerRecord& r, const std::string& extraHints) {
+                std::string raw = r.npcPath + " " + r.spawnerPath + " " + r.entityPath + " " + r.shortId + " " + extraHints;
+                std::string low = raw;
+                for (char& ch : low) ch = (char)tolower((unsigned char)ch);
+                std::vector<std::string> tags;
+                std::vector<std::string> notes;
+                auto hasAny = [&](std::initializer_list<const char*> kws) -> bool {
+                    for (const char* k : kws) {
+                        if (low.find(k) != std::string::npos) return true;
+                    }
+                    return false;
+                };
+                auto addTag = [&](const char* t, const char* n) {
+                    for (const auto& ex : tags) if (ex == t) return;
+                    tags.push_back(t);
+                    if (n && *n) notes.push_back(n);
+                };
+
+                // 1) Specific forms / phases / variants (verified against catalog.bin!)
+                if (hasAny({"mounted"})) addTag("骑马形态", "骑乘战马的战斗形态（如回声骑士一阶段）");
+                if (hasAny({"mutant"})) addTag("变异形态", "变异后的强化/二阶段形态（如颠覆者达拉克变异体）");
+                if (hasAny({"uberboss", "uber_boss", "hardmode", "hard_mode"})) addTag("终极强化版 (Uber)", "高难度终极/困难模式强化首领变体");
+                if (hasAny({"berserkbig", "berserk_big"})) addTag("狂暴大型首领", "狂暴化大型首领变体");
+                else if (hasAny({"berserksmall", "berserk_small"})) addTag("狂暴小型首领", "狂暴化小型首领变体");
+                else if (hasAny({"berserk"})) addTag("狂暴变体", "狂暴强化状态变体");
+                if (hasAny({"bloated"})) addTag("膨胀变异版", "膨胀形态的特殊首领变体");
+                if (hasAny({"duobossa", "duo_boss_a"})) addTag("双人首领·甲", "双首领遭遇战中的首位首领");
+                else if (hasAny({"duobossb", "duo_boss_b"})) addTag("双人首领·乙", "双首领遭遇战中的次位首领");
+                else if (hasAny({"duoboss", "duo_boss"})) addTag("双人首领战", "双人联手首领战配置");
+                if (hasAny({"chickenboss", "bosschicken"})) addTag("常规首领版", "标准首领形态");
+                if (hasAny({"mountaingate", "pastbattle"})) addTag("山门回忆剧情战", "山门回忆/剧情过场专属战斗实体");
+                if (hasAny({"outskirts"})) addTag("郊外初遇战", "城郊初遇阶段的首领实体");
+                if (hasAny({"plaguedheart", "plagueheart"})) addTag("瘟疫之心版", "瘟疫之心事件关联的染疫首领");
+                else if (hasAny({"plaguesystem", "bossps", "bigbossps", "smallbossps", "plague", "pestilence", "infected", "blight", "outbreak", "corrupt"})) {
+                    addTag("瘟疫首领版", "瘟疫爆发系统生成的染疫首领变体（常带瘟疫强化/招式）");
+                }
+                if (hasAny({"crucible", "bossrush", "cerim_trial", "cerimtrial", "trial", "infinitedungeon"})) {
+                    addTag("试炼/坩埚版", "塞利姆坩埚试炼专用首领实体");
+                }
+                if (hasAny({"bounty", "challenge", "daily", "weekly", "contract"})) {
+                    addTag("悬赏任务版", "每日/每周悬赏或挑战任务专属目标");
+                }
+                if (hasAny({"phase2", "_p2", "phase_2", "stage2", "secondform", "form2", "enraged", "transformed", "awakened"})) {
+                    addTag("二阶段形态", "战斗二阶段或变身强化形态");
+                } else if (hasAny({"phase1", "_p1", "phase_1", "stage1", "firstform", "form1", "intro", "prologue"})) {
+                    addTag("一阶段/初遇形态", "一阶段或序章初遇实体");
+                }
+                if (hasAny({"story", "quest", "campaign", "narrative", "cinematic", "vignette"})) {
+                    addTag("主线剧情版", "主线/支线剧情流程中的专属首领");
+                }
+                if (hasAny({"miniboss", "mini_boss", "subboss", "miniwarrick"})) {
+                    addTag("区域小首领", "区域精英或小首领变体");
+                }
+                if (hasAny({"variant"}) && tags.empty()) {
+                    addTag("异变强化版", "同首领的独立招式/数值异变版本");
+                }
+                // Region/zone hints
+                if (hasAny({"sewer", "blacktrench", "black_trench"})) addTag("黑壕下水道", nullptr);
+                else if (hasAny({"nameless", "namelesspass"})) addTag("无名山口", nullptr);
+                else if (hasAny({"shallows", "marin"})) addTag("马林/浅滩", nullptr);
+                else if (hasAny({"orban", "glades", "swamp"})) addTag("奥尔班湿地", nullptr);
+                else if (hasAny({"lowland", "meadow"})) addTag("低地草甸", nullptr);
+                else if (hasAny({"sacrament"})) addTag("圣城区域", nullptr);
+                else if (hasAny({"quarry", "mine"})) addTag("采石场", nullptr);
+                else if (hasAny({"prison", "dungeon"})) addTag("监狱/地牢", nullptr);
+
+                // If the asset has a clean base name like npcWarrickBoss / npcEchoKnightBoss / npcCareTakerBoss / npcRivenTwinsBoss with no special suffix -> 主线常规本体!
+                if (tags.empty()) {
+                    bool isCleanCoreBoss = isRealAssetPath(r.npcPath) &&
+                        (low.find("npcwarrickboss") != std::string::npos ||
+                         low.find("npcechoknightboss") != std::string::npos ||
+                         low.find("npccaretakerboss") != std::string::npos ||
+                         low.find("npcriventwinsboss") != std::string::npos ||
+                         low.find("npcbrutegoldenknightboss") != std::string::npos ||
+                         low.find("npcexecutionerboss") != std::string::npos ||
+                         low.find("npcdarak") != std::string::npos ||
+                         low.find("npcplaguebearboss") != std::string::npos ||
+                         low.find("npcboarmutatedboss") != std::string::npos ||
+                         low.find("npcexguardmutantboss") != std::string::npos);
+                    if (isCleanCoreBoss) {
+                        addTag("常规本体", "该首领的标准原版基础实体");
+                    } else if (r.spawnerGuid == r.npcGuid) {
+                        addTag("独立首领配置", "世界独立刷怪模板（常对应特定区域/瘟疫/试炼池配置）");
+                    } else {
+                        addTag("地图刷点实例", "绑定特定地图/剧情/悬赏刷怪点的首领配置");
+                    }
+                }
+
+                std::string tagOut;
+                for (size_t ti = 0; ti < tags.size() && ti < 3; ++ti) {
+                    if (ti) tagOut += " · ";
+                    tagOut += tags[ti];
+                }
+                r.variantTag = tagOut;
+                if (!notes.empty()) {
+                    std::string descOut;
+                    for (size_t ni = 0; ni < notes.size(); ++ni) {
+                        if (ni) descOut += "；";
+                        descOut += notes[ni];
+                    }
+                    r.variantDesc = descOut;
+                } else if (!tagOut.empty()) {
+                    r.variantDesc = "归属场景/状态：" + tagOut;
+                } else {
+                    r.variantDesc.clear();
+                }
+            };
             while (g_warmNpcIdx < g_spawnerNpcs.size() && cnt < 20 && (GetTickCount() - st < 6)) {
                 auto& rec = g_spawnerNpcs[g_warmNpcIdx++];
                 if (!rec.localized) {
-                    std::string zh, en;
+                    std::string zh, en, childHints;
                     if (rec.entityGuid != 0) {
                         void* ew = g_fnFindWrapperImpl(thisAssetCtx, rec.entityGuid, nullptr);
-                        if (ew) tryExtractLocNames(ew, zh, en, 0);
+                        if (ew) {
+                            std::string ep = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)ew + 0x10));
+                            if (isRealAssetPath(ep)) rec.entityPath = ep;
+                            tryExtractLocNames(ew, zh, en, 0);
+                            if (rec.isBoss) collectChildAssetHints(ew, childHints);
+                        }
                     }
-                    if (zh.empty() && rec.npcGuid != 0) {
+                    if (rec.npcGuid != 0) {
                         void* nw = g_fnFindWrapperImpl(thisAssetCtx, rec.npcGuid, nullptr);
-                        if (nw) tryExtractLocNames(nw, zh, en, 0);
+                        if (nw) {
+                            std::string np = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)nw + 0x10));
+                            if (isRealAssetPath(np)) rec.npcPath = np;
+                            if (zh.empty()) tryExtractLocNames(nw, zh, en, 0);
+                            if (rec.isBoss) collectChildAssetHints(nw, childHints);
+                        }
+                    }
+                    if (rec.spawnerGuid != 0 && !isRealAssetPath(rec.spawnerPath)) {
+                        void* sw = g_fnFindWrapperImpl(thisAssetCtx, rec.spawnerGuid, nullptr);
+                        if (sw) {
+                            std::string sp = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)sw + 0x10));
+                            if (isRealAssetPath(sp)) rec.spawnerPath = sp;
+                        }
+                    }
+                    // Prefer real readable asset name over [hex] or NPC_xxx!
+                    std::string bestPath = isRealAssetPath(rec.npcPath) ? rec.npcPath
+                        : (isRealAssetPath(rec.spawnerPath) ? rec.spawnerPath
+                        : (isRealAssetPath(rec.entityPath) ? rec.entityPath : ""));
+                    if (!bestPath.empty()) {
+                        std::string realBase = BaseNameFromPath(bestPath);
+                        if (!realBase.empty()) rec.shortId = realBase;
                     }
                     if (!zh.empty()) rec.nameZh = zh;
                     if (!en.empty()) rec.nameEn = en;
+                    if (rec.spawnerGuid == 3396401964116667469LL || rec.entityPath == "[073142A650291C1F]" || rec.npcPath == "[2F227197699CEC4D]") {
+                        rec.nameZh = "回声骑士塞维昂";
+                        rec.nameEn = "Cyvion the Echo Knight";
+                        rec.variantTag = "隐藏配置变体";
+                        rec.variantDesc = "游戏原版未配置显示名的独立回声骑士实体（实测为回声骑士塞维昂）";
+                    } else {
+                        classifyBossVariant(rec, childHints);
+                    }
                     rec.localized = true;
                 }
                 cnt++;
             }
             if (g_warmNpcIdx >= g_spawnerNpcs.size()) {
                 LogMsg("NPC/Boss localization complete (%zu entries).", g_spawnerNpcs.size());
+                int logged = 0;
+                for (const auto& r : g_spawnerNpcs) {
+                    if (r.isBoss && logged < 20) {
+                        LogMsg("  Boss[%d]: %s | id=%s | tag=%s | npc=%s | sp=%s | ent=%s",
+                               logged, r.nameZh.c_str(), r.shortId.c_str(), r.variantTag.c_str(),
+                               r.npcPath.c_str(), r.spawnerPath.c_str(), r.entityPath.c_str());
+                        logged++;
+                    }
+                }
             }
         }
     }
@@ -2866,6 +3101,15 @@ static void ExecuteRealmDifficultyJobOnSimThread(void* frame, RealmDifficultyJob
     }
     void* globals = *(void**)((uintptr_t)frame + 0x368);
     int32_t prev = globals ? (int32_t)(*(uint8_t*)((uintptr_t)globals + 0xBA0)) : -1;
+    // Also clear any PTR RuntimeConfig UseRealmDifficultyOverride flag (0x8000) & sync override byte (+0x34)
+    void* rtCfgWrap = *(void**)((uintptr_t)frame + 0x370);
+    if (rtCfgWrap && (uintptr_t)rtCfgWrap > 0x10000) {
+        void* rtCfg = *(void**)((uintptr_t)rtCfgWrap + 0x10);
+        if (rtCfg && (uintptr_t)rtCfg > 0x10000) {
+            *(uint32_t*)((uintptr_t)rtCfg + 0x30) &= ~0x8000u;
+            *(uint8_t*)((uintptr_t)rtCfg + 0x34) = (uint8_t)lvl;
+        }
+    }
     g_fnSetRealmDifficulty(frame, (uint8_t)lvl, nullptr);
     int32_t after = globals ? (int32_t)(*(uint8_t*)((uintptr_t)globals + 0xBA0)) : lvl;
     g_liveRealmDifficulty.store(after, std::memory_order_release);
@@ -2875,7 +3119,7 @@ static void ExecuteRealmDifficultyJobOnSimThread(void* frame, RealmDifficultyJob
         if (kv.first == after) { lvlName = kv.second + " (" + std::to_string(after) + ")"; break; }
     }
     job->ok = true;
-    job->message = "国度难度已修改为 " + lvlName + "（请正常返回主菜单触发云端存档）";
+    job->message = "国度难度已修改为 " + lvlName + "（已解除 PTR 强制回滚，返回主菜单并重进即可生效）";
     ShowToast(L"国度难度已修改", Utf8ToWide(lvlName + " · 返回主菜单即可保存").c_str());
     LogMsg("SetRealmDifficulty: %d -> %d (%s)", prev, after, lvlName.c_str());
 }
@@ -2927,6 +3171,18 @@ static void RefreshNpcSpawnersOnSimThread(void* frame) {
     if (!spDict || (uintptr_t)spDict < 0x10000) return;
 
     if (ids == g_lastSpawnerIdsPtr && spList->size == g_lastSpawnerCount) return;
+    // Static NPC/Boss catalog only needs scanning once unless spawner count actually grows;
+    // prevents re-scanning on realm reload (where InstanceDataStorage gets a new pointer).
+    {
+        std::lock_guard<std::mutex> lk(g_npcCatalogMutex);
+        if (!g_spawnerNpcs.empty() && spList->size == g_lastSpawnerCount) {
+            g_lastSpawnerIdsPtr = ids;
+            return;
+        }
+    }
+    // Commit cursor upfront so a transient error can NEVER cause a 60 FPS retry loop!
+    g_lastSpawnerIdsPtr = ids;
+    g_lastSpawnerCount = spList->size;
 
     void* npcStorage = *(void**)((uintptr_t)ids + 0xC0);
     void* entStorage = *(void**)((uintptr_t)ids + 0xD8);
@@ -2989,11 +3245,31 @@ static void RefreshNpcSpawnersOnSimThread(void* frame) {
             rec.spawnerGuid = spGuid;
             rec.npcGuid = npcGuid;
             rec.entityGuid = entGuid;
+            // Read native AssetObject.Path (+0x10) directly first (zero C# call, zero exception risk!).
             rec.npcPath = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)npcObj + 0x10));
             if (entObj && (uintptr_t)entObj > 0x10000) {
                 rec.entityPath = Il2CppStringToUtf8(*(Il2CppString**)((uintptr_t)entObj + 0x10));
             }
-            rec.shortId = BaseNameFromPath(!rec.entityPath.empty() ? rec.entityPath : rec.npcPath);
+            // Only invoke Frame::FindAssetName via exception-safe il2cpp_runtime_invoke so a managed
+            // NullReferenceException in RuntimeAssetResolutionContext.FindName can NEVER escape into
+            // CommandProcessingSystem and trigger "Unstable environment, too many exceptions"!
+            static bool s_findAssetNameSafe = true;
+            auto safeFindName = [&](int64_t guid) -> std::string {
+                if (!s_findAssetNameSafe || guid == 0 || !g_miFrameFindAssetName || !g_il2cpp.runtime_invoke) return "";
+                void* params[1] = { &guid };
+                void* exc = nullptr;
+                void* ret = g_il2cpp.runtime_invoke(g_miFrameFindAssetName, frame, params, &exc);
+                if (exc != nullptr) {
+                    s_findAssetNameSafe = false;
+                    LogMsg("WARN: Frame::FindAssetName threw managed exception during spawner scan; disabling fallback safely");
+                    return "";
+                }
+                return Il2CppStringToUtf8((Il2CppString*)ret);
+            };
+            if (rec.spawnerPath.empty() && spGuid != 0) rec.spawnerPath = safeFindName(spGuid);
+            if (rec.npcPath.empty() && npcGuid != 0) rec.npcPath = safeFindName(npcGuid);
+            if (rec.entityPath.empty() && entGuid != 0) rec.entityPath = safeFindName(entGuid);
+            rec.shortId = BaseNameFromPath(!rec.entityPath.empty() ? rec.entityPath : (!rec.npcPath.empty() ? rec.npcPath : rec.spawnerPath));
             if (rec.shortId.empty()) rec.shortId = "NPC_" + std::to_string(npcDataId);
             rec.nameZh = rec.shortId;
 
@@ -3386,11 +3662,13 @@ static void Hook_BossStatsViewUpdateHudCore(void* thisBsv, void* frame, float de
     bool resolvedViewSync = false;
 
     int32_t renderCount = (liveCount < listSize) ? liveCount : listSize;
+
     for (int32_t i = 0; i < renderCount; ++i) {
         void* elem = ((void**)((uintptr_t)itemsArr + 0x20))[i];
         if (!elem || (uintptr_t)elem < 0x10000) continue;
 
-        if (g_trackedBarEntities[i] != live[i].entity || !g_trackedBarBound[i]) {
+        bool needBind = (g_trackedBarEntities[i] != live[i].entity || !g_trackedBarBound[i]);
+        if (needBind) {
             g_trackedBarEntities[i] = live[i].entity;
             g_trackedBarBound[i] = false;
 
@@ -3405,11 +3683,13 @@ static void Hook_BossStatsViewUpdateHudCore(void* thisBsv, void* frame, float de
                 }
             }
 
-            if (viewSync && tryGetViewMi && !((uintptr_t)tryGetViewMi & 1ULL) && g_fnTryGetEntityView && g_fnBossStatsViewSetTrackedBossEntity) {
+            if (viewSync && tryGetViewMi && !((uintptr_t)tryGetViewMi & 1ULL) && g_fnTryGetEntityView) {
                 void* entView = nullptr;
                 if (g_fnTryGetEntityView(viewSync, live[i].entity, &entView, tryGetViewMi) && entView && (uintptr_t)entView >= 0x10000) {
-                    g_fnBossStatsViewSetTrackedBossEntity(thisBsv, entView, elem, nullptr);
-                    g_trackedBarBound[i] = true;
+                    if (g_fnBossStatsViewSetTrackedBossEntity) {
+                        g_fnBossStatsViewSetTrackedBossEntity(thisBsv, entView, elem, nullptr);
+                        g_trackedBarBound[i] = true;
+                    }
                 }
             }
         }
@@ -3437,13 +3717,18 @@ static void Hook_BossStatsViewUpdateHudCore(void* thisBsv, void* frame, float de
 }
 
 static void ExecuteClearBossesJobOnSimThread(void* frame, ClearBossesJob* job) {
-    if (!frame || !g_fnFrameDestroy || !g_fnFrameExists) {
+    if (!frame || !g_fnFrameExists || (!g_fnFrameSafeDestroy && !g_fnFrameDestroy)) {
         job->ok = false;
-        job->message = "实体销毁接口尚未就绪";
+        job->message = "实体安全销毁接口尚未就绪";
         return;
+    }
+    // Always stop driving the vanilla Boss HUD bar FIRST before queueing entity destruction
+    if (job->targetEntity == 0) {
+        ClearSummonedBossBarSnapshot();
     }
     int32_t cleared = 0;
     int32_t remaining = 0;
+    std::vector<uint64_t> toDestroy;
     {
         std::lock_guard<std::mutex> lk(g_summonedBossMutex);
         auto it = g_summonedBosses.begin();
@@ -3454,8 +3739,7 @@ static void ExecuteClearBossesJobOnSimThread(void* frame, ClearBossesJob* job) {
                 continue;
             }
             if (match) {
-                g_fnFrameDestroy(frame, it->entity, nullptr);
-                cleared++;
+                toDestroy.push_back(it->entity);
                 it = g_summonedBosses.erase(it);
             } else {
                 ++it;
@@ -3467,13 +3751,33 @@ static void ExecuteClearBossesJobOnSimThread(void* frame, ClearBossesJob* job) {
     if (remaining == 0) {
         ClearSummonedBossBarSnapshot();
     }
+    for (uint64_t ent : toDestroy) {
+        if (!g_fnFrameExists(ent, frame)) continue;
+        if (g_fnFrameDestroyPending && g_fnFrameDestroyPending(frame, ent, nullptr)) {
+            cleared++;
+            continue;
+        }
+        if (g_fnFrameSafeDestroy) {
+            // Moon Studios's Quantum.Frame::Destroy(EntityRef) safely queues destruction (DestroyResult::DestructionQueued)
+            // instead of synchronously tearing down InCombat/CullingConfigComponent mid-tick!
+            int32_t res = g_fnFrameSafeDestroy(frame, ent, nullptr);
+            LogMsg("ClearSummonedBosses safe queue: ent=0x%llX DestroyResult=%d", (unsigned long long)ent, res);
+            cleared++;
+        } else {
+            LogMsg("ClearSummonedBosses skipped ent=0x%llX: Quantum.Frame::Destroy unavailable (refusing unsafe raw FrameBase::Destroy)",
+                   (unsigned long long)ent);
+        }
+    }
     job->clearedCount = cleared;
     job->remainingCount = remaining;
     job->ok = true;
     if (cleared > 0) {
-        job->message = "已安全消除 " + std::to_string(cleared) + " 个召唤 Boss/敌人（不影响主线及存档）";
+        job->message = "已安全队列消除 " + std::to_string(cleared) + " 个召唤 Boss/敌人（不影响主线及存档）";
         ShowToast(L"已消除召唤的 Boss", Utf8ToWide("共安全移除 " + std::to_string(cleared) + " 个召唤实体").c_str());
         LogMsg("ClearSummonedBosses OK: cleared=%d remaining=%d target=0x%llX", cleared, remaining, (unsigned long long)job->targetEntity);
+    } else if (!g_fnFrameSafeDestroy) {
+        job->ok = false;
+        job->message = "未解析到安全销毁接口 Quantum.Frame::Destroy（已阻止不安全销毁以防闪退）";
     } else {
         job->message = "当前没有存活的已召唤 Boss（可能已被击败或离场）";
     }
@@ -6465,6 +6769,83 @@ static void ProcessPlayerProfileJobsOnSimThread(void* frame, uint64_t hero) {
         }
     }
     if (!curJobs.empty()) g_profileJobCv.notify_all();
+
+    // 3) One-Click Unlock All Cerim Cores (AttributesAPI::DebugUnlockAllCores + TryUnlockCoreFromIchor for Boss Ichor / ExtraCond skull cores!)
+    std::vector<UnlockAllCoresJob*> coreJobs;
+    {
+        std::lock_guard<std::mutex> lk(g_profileJobMutex);
+        if (!g_unlockCoresQueue.empty()) coreJobs.swap(g_unlockCoresQueue);
+    }
+    for (UnlockAllCoresJob* job : coreJobs) {
+        if (!frame || hero == 0) {
+            job->ok = false;
+            job->message = "请先进入游戏世界（未检测到当前角色）";
+        } else {
+            std::vector<int64_t> allVisibleGuids;
+            std::vector<int64_t> specialCoreGuids;
+            int32_t shopCnt = 0, ichorCnt = 0, extraCnt = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_catalogMutex);
+                for (const auto& cr : g_cerimCores) {
+                    if (cr.guid == 0) continue;
+                    bool isVisible = (!cr.hideFromShop || cr.hasUnlockIchor || cr.hasExtraCond || cr.unlockCost > 0);
+                    if (!cr.hideFromShop) shopCnt++;
+                    if (cr.hasUnlockIchor) ichorCnt++;
+                    if (cr.hasExtraCond) extraCnt++;
+                    if (isVisible) allVisibleGuids.push_back(cr.guid);
+                    // DebugUnlockAllCores explicitly skips cores with UnlockIchorItem > 0 or HasExtraConditions;
+                    // TryUnlockCoreFromIchor unlocks them safely via PurchasedCores.Add (idempotent via IsPurchasedCore)!
+                    if (cr.hasUnlockIchor || cr.hasExtraCond || cr.unlockCost <= 0) {
+                        specialCoreGuids.push_back(cr.guid);
+                    }
+                }
+            }
+            bool usedDebugApi = false;
+            int32_t ichorUnlocked = 0;
+            int32_t purchased = 0;
+            if (g_fnDebugUnlockAllCores && g_debugUnlockAllCoresParams == 2) {
+                ((fn_DebugUnlockAllCores2)g_fnDebugUnlockAllCores)(frame, hero, nullptr);
+                usedDebugApi = true;
+            } else if (g_fnDebugUnlockAllCores && g_debugUnlockAllCoresParams == 3) {
+                ((fn_DebugUnlockAllCores3)g_fnDebugUnlockAllCores)(frame, hero, 1, nullptr);
+                usedDebugApi = true;
+            }
+            if (g_fnTryUnlockCoreFromIchor) {
+                // Unlock the remaining Boss Ichor (skull icon) & ExtraCondition cores skipped by DebugUnlockAllCores!
+                const auto& targetList = usedDebugApi ? specialCoreGuids : allVisibleGuids;
+                for (int64_t cg : targetList) {
+                    if (g_fnTryUnlockCoreFromIchor(frame, hero, cg, nullptr)) ichorUnlocked++;
+                }
+            } else if (!usedDebugApi && g_fnTryPurchaseCore) {
+                if (g_fnGrantCoreCurrency) g_fnGrantCoreCurrency(frame, hero, 99999, nullptr);
+                for (int64_t cg : allVisibleGuids) {
+                    if (g_fnTryPurchaseCore(frame, hero, cg, nullptr)) purchased++;
+                }
+            }
+            if (usedDebugApi || ichorUnlocked > 0 || purchased > 0) {
+                void* sigObj = *(void**)((uintptr_t)frame + 0x3A8);
+                if (sigObj && g_fnCoreSignalChanged) g_fnCoreSignalChanged(sigObj, hero, nullptr);
+                if (g_fnCoreEventChanged) g_fnCoreEventChanged((uint8_t*)frame + 0x3B0, hero, nullptr);
+                if (g_fnMarkStatsDirty) g_fnMarkStatsDirty(frame, hero, nullptr);
+                job->ok = true;
+                job->unlockedCount = (int32_t)allVisibleGuids.size();
+                job->message = "已一键解锁全部塞利姆核心（含商店与 Boss 灵液骷髅核心，共 " + std::to_string(job->unlockedCount) + " 个，不影响商店正常流程；返回主菜单即可保存）";
+                ShowToast(L"已解锁全部塞利姆核心", Utf8ToWide("已全解锁（含灵液核心 · 共 " + std::to_string(job->unlockedCount) + " 个）").c_str());
+                LogMsg("UnlockAllCerimCores OK: debugApi=%d specialUnlocked=%d purch=%d | visible=%zu (shop=%d ichor=%d extra=%d totalMeta=%zu)",
+                       usedDebugApi ? 1 : 0, ichorUnlocked, purchased, allVisibleGuids.size(), shopCnt, ichorCnt, extraCnt, g_cerimCores.size());
+            } else {
+                job->ok = false;
+                job->message = "未解析到 AttributesAPI 核心解锁接口（请查看 WickedInsight.log）";
+                LogMsg("UnlockAllCerimCores FAILED: debug=%p(p=%d) ichorUnlock=%p tryPurch=%p",
+                       g_fnDebugUnlockAllCores, g_debugUnlockAllCoresParams, g_fnTryUnlockCoreFromIchor, g_fnTryPurchaseCore);
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lk(g_profileJobMutex);
+            job->done = true;
+        }
+    }
+    if (!coreJobs.empty()) g_profileJobCv.notify_all();
 }
 
 static void Hook_CommandSysUpdate(void* thisCmdSys, void* frame, void* methodInfo) {
@@ -7089,7 +7470,7 @@ static std::string BuildStatusJson() {
         "{\"ready\":%s,\"inWorld\":%s,\"heroEntity\":\"%llu\",\"insightMultiplier\":%.1f,"
         "\"bossHpMultiplier\":%.2f,\"enemyHpMultiplier\":%.2f,\"summonedCount\":%d,"
         "\"itemCount\":%zu,\"enchantCount\":%zu,\"localizedDone\":%d,\"localizedTotal\":%d,"
-        "\"version\":\"1.2.0\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
+        "\"version\":\"1.2.1\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
         g_catalogScanned ? "true" : "false",
         inWorld ? "true" : "false",
         (unsigned long long)hero,
@@ -7129,9 +7510,18 @@ static std::string BuildBossesJson() {
         out += "\",\"level\":" + std::to_string(summonedCopy[i].level) + "}";
     }
     out += "],\"npcs\":[";
+    std::unordered_map<std::string, int32_t> nameCounts;
+    for (const auto& r : g_spawnerNpcs) {
+        std::string key = !r.nameZh.empty() ? r.nameZh : r.shortId;
+        nameCounts[key]++;
+    }
+    std::unordered_map<std::string, int32_t> nameSeen;
     for (size_t i = 0; i < g_spawnerNpcs.size(); ++i) {
         const auto& r = g_spawnerNpcs[i];
         if (i) out += ",";
+        std::string key = !r.nameZh.empty() ? r.nameZh : r.shortId;
+        int32_t dupCnt = nameCounts[key];
+        int32_t dupIdx = ++nameSeen[key];
         char num[64];
         snprintf(num, sizeof(num), "%lld", (long long)r.spawnerGuid);
         out += "{\"spawnerGuid\":\""; out += num;
@@ -7142,8 +7532,22 @@ static std::string BuildBossesJson() {
         if (!r.nameEn.empty()) {
             out += "\",\"enName\":\""; out += JsonEscape(r.nameEn);
         }
-        out += "\",\"path\":\""; out += JsonEscape(!r.entityPath.empty() ? r.entityPath : r.npcPath);
-        out += "\",\"enemyType\":" + std::to_string(r.enemyType);
+        out += "\",\"path\":\""; out += JsonEscape(!r.npcPath.empty() && r.npcPath[0] != '[' ? r.npcPath : (!r.spawnerPath.empty() && r.spawnerPath[0] != '[' ? r.spawnerPath : r.entityPath));
+        if (!r.npcPath.empty()) {
+            out += "\",\"npcPath\":\""; out += JsonEscape(r.npcPath);
+        }
+        if (!r.spawnerPath.empty()) {
+            out += "\",\"spawnerPath\":\""; out += JsonEscape(r.spawnerPath);
+        }
+        if (!r.variantTag.empty()) {
+            out += "\",\"variantTag\":\""; out += JsonEscape(r.variantTag);
+        }
+        if (!r.variantDesc.empty()) {
+            out += "\",\"variantDesc\":\""; out += JsonEscape(r.variantDesc);
+        }
+        out += "\",\"dupCount\":" + std::to_string(dupCnt);
+        out += ",\"dupIndex\":" + std::to_string(dupIdx);
+        out += ",\"enemyType\":" + std::to_string(r.enemyType);
         out += ",\"enemyTypeName\":\"" + JsonEscape(r.enemyTypeName);
         out += "\",\"isBoss\":" + std::string(r.isBoss ? "true" : "false") + "}";
     }
@@ -7797,17 +8201,43 @@ static void HandleHttpClient(SOCKET sock) {
         int32_t g = (tot >= 0) ? (tot / 10000) : 0;
         int32_t s = (tot >= 0) ? ((tot / 100) % 100) : 0;
         int32_t c = (tot >= 0) ? (tot % 100) : 0;
-        char buf[512];
+        int32_t coreCnt = 0;
+        {
+            std::lock_guard<std::mutex> lk(g_catalogMutex);
+            for (const auto& cr : g_cerimCores) {
+                if (!cr.hideFromShop || cr.hasUnlockIchor || cr.hasExtraCond || cr.unlockCost > 0) coreCnt++;
+            }
+            if (coreCnt == 0) coreCnt = (int32_t)g_cerimCores.size();
+        }
+        char buf[640];
         snprintf(buf, sizeof(buf),
             "{\"ok\":true,\"inWorld\":%s,\"level\":%d,\"levelCap\":%d,"
             "\"totalCopper\":%d,\"gold\":%d,\"silver\":%d,\"copper\":%d,\"crucibleCurrency\":%d,"
+            "\"cerimCoreCount\":%d,\"canUnlockAllCores\":%s,"
             "\"canReadGold\":%s,\"canModifyGold\":%s,\"canModifyLevel\":%s}",
             inWorld ? "true" : "false", lvl, cap,
             tot, g, s, c, cruc,
+            coreCnt, (g_fnDebugUnlockAllCores || g_fnTryPurchaseCore) ? "true" : "false",
             (tot >= 0) ? "true" : "false",
             (g_fnInventoryAddGold || g_fnTryGetHeroInvComp) ? "true" : "false",
             (g_fnTryGetLevelComp != nullptr) ? "true" : "false");
         SendHttpResponse(sock, 200, "application/json; charset=utf-8", buf);
+    } else if (method == "POST" && fullPath == "/api/cerim-cores/unlock-all") {
+        UnlockAllCoresJob job;
+        {
+            std::unique_lock<std::mutex> lk(g_profileJobMutex);
+            g_unlockCoresQueue.push_back(&job);
+            g_profileJobCv.wait_for(lk, std::chrono::milliseconds(3000), [&] { return job.done; });
+            if (!job.done) {
+                g_unlockCoresQueue.erase(std::remove(g_unlockCoresQueue.begin(), g_unlockCoresQueue.end(), &job), g_unlockCoresQueue.end());
+                job.ok = false;
+                job.message = "等待游戏模拟帧超时，请确认已进入游戏世界";
+            }
+        }
+        std::string resp = std::string("{\"ok\":") + (job.ok ? "true" : "false") +
+            ",\"unlockedCount\":" + std::to_string(job.unlockedCount) +
+            ",\"message\":\"" + JsonEscape(job.message) + "\"}";
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", resp);
     } else if (method == "POST" && fullPath == "/api/player-level") {
         PlayerLevelJob job;
         job.targetLevel = (int32_t)ExtractJsonInt64(body, "level", 1);
@@ -8166,7 +8596,8 @@ static void LoadItemStatTypeEnum() {
         LogMsg("Loaded %zu StatType enum entries", g_statTypeNames.size());
     }
 
-    const Il2CppClass* rdKlass = FindClass("Quantum", "RealmDifficultyLevel");
+    const Il2CppClass* rdKlass = FindClass("Quantum", "RealmDifficulty");
+    if (!rdKlass) rdKlass = FindClass("Quantum", "RealmDifficultyLevel");
     if (rdKlass) {
         void* iter3 = nullptr;
         while (auto f = g_il2cpp.class_get_fields(rdKlass, &iter3)) {
@@ -8184,7 +8615,7 @@ static void LoadItemStatTypeEnum() {
             if (!summary.empty()) summary += ", ";
             summary += std::to_string(kv.first) + "=" + kv.second;
         }
-        LogMsg("Loaded %zu RealmDifficultyLevel enum entries: %s", g_realmDifficultyLevels.size(), summary.c_str());
+        LogMsg("Loaded %zu RealmDifficulty enum entries: %s", g_realmDifficultyLevels.size(), summary.c_str());
     }
 
     const Il2CppClass* etKlass = FindClass("Quantum", "EnemyType");
@@ -8332,6 +8763,7 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_il2cpp.il2cpp_free = (fn_free)GetProcAddress(ga, "il2cpp_free");
     g_il2cpp.thread_attach = (fn_thread_attach)GetProcAddress(ga, "il2cpp_thread_attach");
     g_il2cpp.thread_detach = (fn_thread_detach)GetProcAddress(ga, "il2cpp_thread_detach");
+    g_il2cpp.runtime_invoke = (fn_runtime_invoke)GetProcAddress(ga, "il2cpp_runtime_invoke");
 
     Il2CppDomain* dom = g_il2cpp.domain_get();
     void* attachedThread = (dom && g_il2cpp.thread_attach) ? g_il2cpp.thread_attach(dom) : nullptr;
@@ -8377,7 +8809,22 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_fnSetRealmDifficulty = (fn_SetRealmDifficulty)FindMethod("Quantum", "RealmDifficultyAPI", "SetRealmDifficulty", 2);
 
     g_fnGetSpawnSite = (fn_GetSpawnSite)FindMethod("Quantum", "ViewSidePickupAPI", "GetSpawnSite", 2);
+    g_fnFrameSafeDestroy = (fn_FrameSafeDestroy)FindMethod("Quantum", "Frame", "Destroy", 1, "EntityRef");
+    g_fnFrameDestroyPending = (fn_FrameDestroyPending)FindMethod("Quantum.Core", "FrameBase", "DestroyPending", 1, "EntityRef");
+    g_fnFrameFindAssetName = (fn_FrameFindAssetName)FindMethod("Quantum", "Frame", "FindAssetName", 1);
+    if (const Il2CppClass* frmCls = FindClass("Quantum", "Frame")) {
+        void* miter = nullptr;
+        while (const MethodInfo* m = g_il2cpp.class_get_methods(frmCls, &miter)) {
+            const char* mn = g_il2cpp.method_get_name(m);
+            if (mn && strcmp(mn, "FindAssetName") == 0 && g_il2cpp.method_get_param_count(m) == 1) {
+                g_miFrameFindAssetName = m;
+                break;
+            }
+        }
+    }
     g_fnFrameDestroy = (fn_FrameDestroy)FindMethod("Quantum.Core", "FrameBase", "Destroy", 1, "EntityRef");
+    LogMsg("Frame destroy/asset APIs: SafeDestroy=%p DestroyPending=%p RawBaseDestroy=%p FindAssetName=%p(mi=%p)",
+           g_fnFrameSafeDestroy, g_fnFrameDestroyPending, g_fnFrameDestroy, g_fnFrameFindAssetName, g_miFrameFindAssetName);
     g_fnResolveNpcData = (fn_ResolveNpcData)FindMethod("Quantum", "AssetRefNpcData", "Get", 1);
     g_fnHealthSetMaxAmount = (fn_HealthSetMaxAmount)FindMethod("Quantum", "HealthComponent", "SetMaxHP", 4);
     g_fnGetPlagueSystemState = (fn_GetPlagueSystemState)FindMethod("Quantum", "RunnableAreaAPI", "GetSystemState", 1);
@@ -8430,11 +8877,62 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_fnSmallRefRuneToGuid = (fn_SmallRefRuneToGuid)(g_gaBase + 0xA5067C);
 
     g_fnBossStatsViewSetElementsCount = (fn_BossStatsViewSetElementsCount)FindMethod("Moon.Forsaken", "BossStatsView", "SetElementsCount", 1);
-    g_fnBossStatsViewBlend = (fn_BossStatsViewBlend)FindMethod("Moon.Forsaken", "BossStatsView", "Blend", 2);
+    g_fnBossStatsViewBlend = (fn_BossStatsViewBlend)FindMethod("Moon.Forsaken", "BossStatsView", "BossStatsViewBlend", 2);
+    if (!g_fnBossStatsViewBlend) g_fnBossStatsViewBlend = (fn_BossStatsViewBlend)FindMethod("Moon.Forsaken", "BossStatsView", "Blend", 2);
     g_fnBossStatsViewSetTrackedBossEntity = (fn_BossStatsViewSetTrackedBossEntity)FindMethod("Moon.Forsaken", "BossStatsView", "SetTrackedBossEntity", 2);
     g_fnCanvasGroupGetAlpha = (fn_CanvasGroupGetAlpha)FindMethod("UnityEngine", "CanvasGroup", "get_alpha", 0);
     g_fnSliderSetValue = (fn_SliderSetValue)FindMethod("UnityEngine.UI", "Image", "set_fillAmount", 1);
     g_fnGameObjectSetActive = (fn_GameObjectSetActive)FindMethod("UnityEngine", "GameObject", "SetActive", 1);
+    LogMsg("BossStatsView APIs: SetCnt=%p Blend=%p Track=%p Alpha=%p Fill=%p Active=%p",
+           g_fnBossStatsViewSetElementsCount, g_fnBossStatsViewBlend, g_fnBossStatsViewSetTrackedBossEntity,
+           g_fnCanvasGroupGetAlpha, g_fnSliderSetValue, g_fnGameObjectSetActive);
+
+    // 1b) Unlock PTR hardcoded RealmDifficulty override (UseRealmDifficultyOverride = true, override = 1)
+    //     Without this, Moon Studios' PTR build forces every realm back to Difficulty 1 on DeserializeRealm
+    //     even though SerializeRealm saved the player's chosen difficulty (0/1/2) cleanly to Realm_*.cerimal!
+    if (ilStart && ilSize > 0) {
+        auto patchBytes = [](uint8_t* dst, const uint8_t* bytes, size_t len) -> bool {
+            DWORD oldProt = 0;
+            if (!VirtualProtect(dst, len, PAGE_EXECUTE_READWRITE, &oldProt)) return false;
+            memcpy(dst, bytes, len);
+            FlushInstructionCache(GetCurrentProcess(), dst, len);
+            DWORD tmp = 0;
+            VirtualProtect(dst, len, oldProt, &tmp);
+            return true;
+        };
+        // Site A: RuntimeConfig builder sets [r14+0x34]=1 & SetFlag(0x8000, true) -> flip r8b to 0 (false)
+        static const uint8_t patRdA[] = {
+            0x41,0xC6,0x46,0x34,0x01,
+            0xE8,0x00,0x00,0x00,0x00,
+            0x45,0x33,0xC9,
+            0x41,0xB0,0x01,
+            0xBA,0x00,0x80,0x00,0x00
+        };
+        static const char mskRdA[] = "xxxxxx????xxxxxxxxxxx";
+        uint8_t* pRdA = FindUniquePatternInRange(ilStart, ilSize, patRdA, mskRdA, sizeof(patRdA));
+        bool okA = false;
+        if (pRdA) {
+            uint8_t zero = 0x00;
+            okA = patchBytes(pRdA + 15, &zero, 1);
+        }
+        // Site B: DeserializeRealm checks `test [rsi+0x30], 0x8000; jbe +0x3a` -> unconditional `jmp +0x3a`
+        //         so saved RealmContents.RealmDifficulty ([rdi+0xF0]) is ALWAYS honored on realm load!
+        static const uint8_t patRdB[] = {
+            0xF7,0x46,0x30,0x00,0x80,0x00,0x00,
+            0x76,0x3A,
+            0x4C,0x8B,0xB3,0x68,0x03,0x00,0x00
+        };
+        static const char mskRdB[] = "xxxxxxxxxxxxxxxx";
+        uint8_t* pRdB = FindUniquePatternInRange(ilStart, ilSize, patRdB, mskRdB, sizeof(patRdB));
+        bool okB = false;
+        if (pRdB) {
+            uint8_t jmpOp = 0xEB;
+            okB = patchBytes(pRdB + 7, &jmpOp, 1);
+        }
+        LogMsg("PTR RealmDifficulty persist unlock: RuntimeCfgOverride=%s (RVA=0x%llX) DeserializeBranch=%s (RVA=0x%llX)",
+               okA ? "OK" : "SKIP", pRdA ? (unsigned long long)((uintptr_t)pRdA - g_gaBase) : 0ULL,
+               okB ? "OK" : "SKIP", pRdB ? (unsigned long long)((uintptr_t)pRdB - g_gaBase) : 0ULL);
+    }
 
     // 2) Dynamic RIP-relative extraction from already-resolved IL2CPP methods (100% hotfix-proof!)
     if (ilStart && ilSize > 0) {
@@ -8617,6 +9115,36 @@ static DWORD WINAPI InitThread(LPVOID) {
     LogMsg("PlayerProfile API: lvlCap=%p getLvl=%p addGold=%p remGold=%p tryInv=%p (lvlOff=0x%zX/0x%zX/0x%zX invGold=0x%zX)",
            g_fnGetPlayerLevelCap, g_fnLevelGetLevel, g_fnInventoryAddGold, g_fnInventoryRemoveGold, g_fnTryGetHeroInvComp,
            g_offLvlBase, g_offLvlOffset, g_offLvlExp, g_offInvGold);
+
+    // 2i-core) Dynamic reflection of Quantum.AttributesAPI for One-Click Unlock All Cerim Cores
+    if (const Il2CppClass* attrApi = FindClass("Quantum", "AttributesAPI")) {
+        void* miter = nullptr;
+        std::string coreApiDump;
+        while (auto m = g_il2cpp.class_get_methods(attrApi, &miter)) {
+            const char* mn = g_il2cpp.method_get_name(m);
+            if (!mn || !m->methodPointer) continue;
+            int pc = (int)g_il2cpp.method_get_param_count(m);
+            if (strcmp(mn, "DebugUnlockAllCores") == 0) {
+                g_fnDebugUnlockAllCores = m->methodPointer;
+                g_debugUnlockAllCoresParams = pc;
+            } else if (strcmp(mn, "TryUnlockCoreFromIchor") == 0 && pc == 3) {
+                g_fnTryUnlockCoreFromIchor = (fn_TryUnlockCoreFromIchor3)m->methodPointer;
+            } else if (strcmp(mn, "TryResearchAllRealmIchorsAtWatcher") == 0 && pc == 2) {
+                g_fnTryResearchAllIchors = (fn_TryResearchAllIchors2)m->methodPointer;
+            } else if (strcmp(mn, "GrantCerimCoreCurrency") == 0 && pc == 3) {
+                g_fnGrantCoreCurrency = (fn_GrantCoreCurrency3)m->methodPointer;
+            } else if (strcmp(mn, "TryPurchaseAttributeCore") == 0 && pc == 3) {
+                g_fnTryPurchaseCore = (fn_TryPurchaseCore3)m->methodPointer;
+            }
+            if (strstr(mn, "Unlock") || strstr(mn, "Purchase") || strstr(mn, "Currency") || strstr(mn, "Ichor")) {
+                char mb[96];
+                snprintf(mb, sizeof(mb), "%s(%d) ", mn, pc);
+                if (coreApiDump.size() < 420) coreApiDump += mb;
+            }
+        }
+        LogMsg("AttributesAPI CoreUnlock: debugUnlock=%p(params=%d) unlockFromIchor=%p ichor=%p grantCur=%p buyCore=%p | methods: %s",
+               g_fnDebugUnlockAllCores, g_debugUnlockAllCoresParams, g_fnTryUnlockCoreFromIchor, g_fnTryResearchAllIchors, g_fnGrantCoreCurrency, g_fnTryPurchaseCore, coreApiDump.c_str());
+    }
 
     // 2g) Extract g_fnGetEnchantmentsConfig from EnchantmentsAPI::GetGemFusion
     if (void* pGemFus = FindMethod("Quantum", "EnchantmentsAPI", "GetGemFusion", 3)) {

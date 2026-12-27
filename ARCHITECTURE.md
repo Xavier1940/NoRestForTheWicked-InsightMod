@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — 架构设计与源码导航手册
 
-本文档详细记录 **《恶意不息》塞利姆典籍工坊 & 联机补丁套件（v1.2.0）** 的系统架构、线程模型、IL2CPP/Quantum ECS 底层约定、完整 HTTP API 契约以及核心源码行号导航，供开发者与后续接手的 AI 快速查阅。
+本文档详细记录 **《恶意不息》塞利姆典籍工坊 & 联机补丁套件（v1.2.1）** 的系统架构、线程模型、IL2CPP/Quantum ECS 底层约定、完整 HTTP API 契约以及核心源码行号导航，供开发者与后续接手的 AI 快速查阅。
 
 ---
 
@@ -103,7 +103,8 @@ Steam 启动 NoRestForTheWicked.exe
 | `GET` | `/api/modifiers` | 附魔词条、特质、宝石与塞利姆核心字典 | `enchants`, `traits`, `gems`, `cerimCores` |
 | `GET` | `/api/item-stats?guid=...&level=...` | 查询指定装备在某强化等级下的实时面板与固有属性 | `stats[]`, `inherent[]` |
 | `POST` | `/api/spawn` | 生成/锻造物品 | `guid`, `mode` (`drop`/`bag`), `customize`, `level`, `rarity`, `traitGuid`, `gemSlotCount`, `fusionLinks`, `gems[]`, `enchants[]` |
-| `GET` / `POST` | `/api/player-profile` / `/api/player-level` / `/api/player-currency` | **v1.2.0 玩家等级 & 货币** | 等级：`level` (`1..levelCap`, 支持升/降级)；货币：`mode` (`set`/`add`) + `gold`/`silver`/`copper`（或 `totalCopper`） |
+| `GET` / `POST` | `/api/player-profile` / `/api/player-level` / `/api/player-currency` | **玩家等级 & 货币** | 等级：`level` (`1..levelCap`, 支持升/降级)；货币：`mode` (`set`/`add`) + `gold`/`silver`/`copper`（或 `totalCopper`） |
+| `POST` | `/api/cerim-cores/unlock-all` | **v1.2.1 一键解锁全部塞利姆核心** | 调用 `AttributesAPI::DebugUnlockAllCores` + `TryUnlockCoreFromIchor` 解锁全部商店与 Boss 灵液核心（保留 4 个前置世界事件/阵营核心不强翻） |
 | `GET` / `POST` | `/api/class-insight` | 24 职业洞察读取与发放 | `classId` (`-1` 为当前职业, `-2` 为全职业), `amount` |
 | `GET` / `POST` | `/api/realm-difficulty` | 动态国度难度 | `level` |
 | `GET` / `POST` | `/api/plague-level` | 动态区域/世界瘟疫等级 | `zoneLevel` / `worldLevel` |
