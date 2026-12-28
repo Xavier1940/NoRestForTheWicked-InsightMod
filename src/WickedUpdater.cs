@@ -937,7 +937,7 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.2.3";
+            return "1.3.0";
         }
 
         private static void RunSingleInstanceUi(string appDir, string localVer, int gamePid, bool crashRecovery, ReleaseInfo preloaded, string preError)

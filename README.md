@@ -32,11 +32,11 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.2.3） | 适用场景 |
+| 模块 | 压缩包下载（v1.3.0） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.2.3.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedInsightMod-v1.2.3.zip) | **单人国度**刷装备、洗词条、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.2.3.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedDifficultyLock-v1.2.3.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.2.3.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedInfiniteLives-v1.2.3.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.3.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInsightMod-v1.3.0.zip) | **单人国度**刷装备、洗词条、克隆改装背包装备、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.3.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedDifficultyLock-v1.3.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.3.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInfiniteLives-v1.3.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
 > 💡 **多 Mod 长期无冲突兼容（`hid.dll` 通用加载架构）**：
 > - 本套件使用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
@@ -45,7 +45,15 @@
 
 ---
 
-## 🆕 v1.2.3 更新亮点
+## 🆕 v1.3.0 更新亮点
+
+- **全词条 / 宝石 / 宝石融合显示真实具体数值**：通过纯动态 IL2CPP 反射调用原版 `ResolveDescription`、`ModifierData::IsExaltable` 与 `GetExaltPowerBonus`，全面消除装备明细、锻造附魔、宝石选择列表与宝石融合中的 `[数值]` 占位符。
+- **锻造词条智能控件 + 数值实时高亮变动**：根据原版引擎判定自动隐藏无效控件（固定数值/诅咒不再显示无效的品质滑块或升华下拉框），拖动「装备等级」「数值品质」或切换「升华」阶数时，实际受影响的数值金色高亮并实时刷新。
+- **宝石按类型分组排序 & 实时融合预览**：锻造宝石槽与宝石图鉴按 21 种宝石家族（`GemFamilyFlags`）归类并按品阶排序；槽 1+2 / 槽 3+4 实时计算并展示融合效果与具体数值；同步清理部分空白宝石名与符文占位名。
+- **补全 PTR 未汉化防具与紫装特质中文翻译**：为游戏内尚未汉化的 PTR 英文特质/附魔补齐清晰中文翻译，同时完整保留英文检索支持。
+- **新增「背包装备 · 克隆改装」功能**：实时识别角色身上穿戴与背包内全部装备，支持一键将任意装备的等级、品质、特质、宝石、附魔与武器符文完整克隆进锻造工坊自由改装，确认后生成新装备放入背包，**绝不影响原装备**。
+
+### 历史更新（v1.2.3）
 
 - **更新弹窗强制最顶层显示（绝不被游戏或悬浮层遮挡）**：`WickedUpdater.exe` 改用 Win32 `HWND_TOPMOST` + 跨线程焦点抢占强制置顶，并在游戏内 F7 面板点击「立即自动更新」时自动隐藏悬浮层让路。
 - **单实例防重复弹窗**：重复点击更新按钮时不再弹出多个窗口，而是直接把已打开的更新窗口置顶激活到最前方。

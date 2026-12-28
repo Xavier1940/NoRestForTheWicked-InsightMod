@@ -88,6 +88,7 @@ typedef void (*fn_free)(void*);
 typedef void* (*fn_thread_attach)(Il2CppDomain*);
 typedef void (*fn_thread_detach)(void*);
 typedef void* (*fn_runtime_invoke)(const MethodInfo*, void*, void**, void**);
+typedef void* (*fn_object_unbox)(void*);
 
 struct Il2CppApi {
     fn_domain_get domain_get = nullptr;
@@ -117,6 +118,7 @@ struct Il2CppApi {
     fn_thread_attach thread_attach = nullptr;
     fn_thread_detach thread_detach = nullptr;
     fn_runtime_invoke runtime_invoke = nullptr;
+    fn_object_unbox object_unbox = nullptr;
 };
 static Il2CppApi g_il2cpp;
 static uintptr_t g_gaBase = 0;
@@ -184,12 +186,19 @@ struct QItemEnchantmentComponentRaw {
 typedef void (*fn_UpdatePendingLoads)(void* thisAssetCtx, void* methodInfo);
 typedef void (*fn_CommandSysUpdate)(void* thisCmdSys, void* frame, void* methodInfo);
 
+// Quantum.ScalingMeta (8-byte value type verified via GetEnchantmentScalingData disassembly)
+struct QScalingMeta {
+    int32_t CustomScaler; // +0x00 (16.16 LFP, 0x10000 = 1.0x)
+    int32_t Level;        // +0x04 (16.16 LFP, level << 16)
+};
+
 // Called game functions
 typedef void* (*fn_FindWrapperImpl)(void* assetCtx, int64_t guid, void* methodInfo);
 typedef Il2CppString* (*fn_GetNameLegacy)(void* heroItemAsset, void* methodInfo);
 typedef int64_t (*fn_GetEnchantForItemType)(void* gemItemData, int32_t secondaryItemType, void* methodInfo);
 typedef int64_t (*fn_GetCoreStat)(void* assetCtx, void* equippableItemData, int32_t itemStatType, int32_t upgradeLevel, uint8_t isExceptional, int64_t intervalRollFP, uint8_t disableScaling, void* methodInfo);
 typedef int64_t (*fn_EvalCurve)(void* curve, int64_t xFP, void* methodInfo);
+typedef int32_t (*fn_GetExaltPowerBonus)(void* assetCtx, int32_t stacks, void* methodInfo);
 
 typedef uint64_t (*fn_FrameGetPlayerHero)(void* frame, int32_t playerRef, void* methodInfo);
 typedef uint64_t (*fn_InstantiatePickup)(void* frame, uint64_t victimHero, QNullableFPVector3* spawnPos, void* methodInfo);
@@ -333,6 +342,12 @@ static fn_GetNameLegacy g_fnGetNameLegacy = nullptr;
 static fn_GetEnchantForItemType g_fnGetEnchantForItemType = nullptr;
 static fn_GetCoreStat g_fnGetCoreStat = nullptr;
 static fn_EvalCurve g_fnEvalCurve = nullptr;
+static fn_GetExaltPowerBonus g_fnGetExaltPowerBonus = nullptr;
+static const MethodInfo* g_miResolveDescription5 = nullptr;
+static const MethodInfo* g_miLocStrToStringForMigration = nullptr;
+static const MethodInfo* g_miModifierDataIsExaltable = nullptr;
+static int32_t g_exaltPowerBonusLfp[4] = { 0, 0, 0, 0 };
+static bool g_exaltPowerBonusLoaded = false;
 
 static fn_FrameGetPlayerHero g_fnFrameGetPlayerHero = nullptr;
 static fn_InstantiatePickup g_fnInstantiatePickup = nullptr;
@@ -975,23 +990,86 @@ static std::string Il2CppStringToUtf8(Il2CppString* str) {
     return out;
 }
 
+static std::string TrimString(const std::string& s) {
+    size_t b = 0;
+    while (b < s.size() && (unsigned char)s[b] <= 0x20) ++b;
+    size_t e = s.size();
+    while (e > b && (unsigned char)s[e - 1] <= 0x20) --e;
+    return s.substr(b, e - b);
+}
+
+static bool IsPlaceholderLocText(const std::string& s) {
+    std::string t = TrimString(s);
+    if (t.empty()) return true;
+    if (t.rfind("Item name not set", 0) == 0) return true;
+    if (t.rfind("No description", 0) == 0) return true;
+    if (t == "PLACEHOLDER" || t == "Placeholder" || t == "TODO" || t == "TBD" || t == "MISSING") return true;
+    return false;
+}
+
+static std::string StripUnityRichText(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    while (i < s.size()) {
+        if (s[i] == '<') {
+            size_t close = s.find('>', i + 1);
+            if (close != std::string::npos && close - i <= 64) {
+                std::string tag = s.substr(i + 1, close - i - 1);
+                std::string low = tag;
+                for (char& c : low) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+                bool isRichTag = false;
+                if (!low.empty() && (low[0] == '/' ||
+                    low.rfind("color", 0) == 0 || low.rfind("style", 0) == 0 ||
+                    low.rfind("sprite", 0) == 0 || low.rfind("link", 0) == 0 ||
+                    low.rfind("size", 0) == 0 || low.rfind("mark", 0) == 0 ||
+                    low.rfind("alpha", 0) == 0 || low.rfind("voffset", 0) == 0 ||
+                    low.rfind("cspace", 0) == 0 || low.rfind("align", 0) == 0 ||
+                    low == "b" || low == "i" || low == "u" || low == "s" ||
+                    low == "nobr" || low == "br" || low == "uppercase" ||
+                    low == "lowercase" || low == "smallcaps")) {
+                    isRichTag = true;
+                }
+                if (isRichTag) {
+                    if (low == "br") out += " / ";
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+        char ch = s[i++];
+        if (ch == '\r') continue;
+        if (ch == '\n') {
+            while (!out.empty() && out.back() == ' ') out.pop_back();
+            if (!out.empty() && !(out.size() >= 3 && out.compare(out.size() - 3, 3, " / ") == 0)) {
+                out += " / ";
+            }
+            continue;
+        }
+        out.push_back(ch);
+    }
+    return TrimString(out);
+}
+
 static std::string ReadLocalizedMessageZh(void* locMsg) {
     if (!locMsg || (uintptr_t)locMsg < 0x10000) return "";
     // LocalizedMessage: +0x60 SimplifiedChinese, +0x58 TraditionalChinese, +0x28 English
     Il2CppString* zh = *(Il2CppString**)((uintptr_t)locMsg + 0x60);
-    std::string s = Il2CppStringToUtf8(zh);
-    if (!s.empty()) return s;
+    std::string s = TrimString(Il2CppStringToUtf8(zh));
+    if (!IsPlaceholderLocText(s)) return s;
     Il2CppString* tc = *(Il2CppString**)((uintptr_t)locMsg + 0x58);
-    s = Il2CppStringToUtf8(tc);
-    if (!s.empty()) return s;
+    s = TrimString(Il2CppStringToUtf8(tc));
+    if (!IsPlaceholderLocText(s)) return s;
     Il2CppString* en = *(Il2CppString**)((uintptr_t)locMsg + 0x28);
-    return Il2CppStringToUtf8(en);
+    s = TrimString(Il2CppStringToUtf8(en));
+    return IsPlaceholderLocText(s) ? "" : s;
 }
 
 static std::string ReadLocalizedMessageEn(void* locMsg) {
     if (!locMsg || (uintptr_t)locMsg < 0x10000) return "";
     Il2CppString* en = *(Il2CppString**)((uintptr_t)locMsg + 0x28);
-    return Il2CppStringToUtf8(en);
+    std::string s = TrimString(Il2CppStringToUtf8(en));
+    return IsPlaceholderLocText(s) ? "" : s;
 }
 
 static std::string JsonEscape(const std::string& s) {
@@ -1061,9 +1139,11 @@ struct ItemRecord {
     int64_t enchantableClassBit = 0;
     bool localized = false;
 
-    // For gems: SecondaryItemType -> EnchantmentData guid
+    // For gems: SecondaryItemType -> EnchantmentData guid + resolved concrete slot descriptions
     int32_t gemFamily = 0;
+    int32_t gemLevel = 0;
     std::vector<std::pair<int32_t, int64_t>> gemSlotEnchants;
+    std::vector<std::pair<int32_t, std::string>> gemSlotDescs;
     // For runes
     bool isCerimRune = false;
     int64_t runeModifierGuid = 0;
@@ -1084,6 +1164,7 @@ struct SetModifierRecord {
     void* modDataPtr = nullptr;
     std::string nameZh;
     std::string descZh;
+    std::string descResolved;
     int32_t statType = -1;
     int32_t modType = 0;
     double baseVal = 0.0; // evaluated at level 15 for catalog preview
@@ -1103,6 +1184,12 @@ struct EnchantRecord {
     std::string shortId;
     std::string nameZh;
     std::string descZh;
+    std::string descEn;
+    std::string descRange;
+    std::string descL0;
+    std::string descL5;
+    std::string descL10;
+    std::string descL10E3;
     int32_t dropLevel = 0;
     int32_t itemTypeMask = 0;     // EnchantableItemType
     int64_t classTypeMask = 0;    // EnchantableClassType
@@ -1116,6 +1203,8 @@ struct EnchantRecord {
     double valMin = 0.0;
     double valMax = 0.0;
     bool hasRange = false;
+    bool hasExaltCheck = false;
+    bool isExaltable = false;
     bool localized = false;
 };
 
@@ -1143,10 +1232,15 @@ struct GemFusionRecord {
     uint32_t familyA = 0;
     uint32_t familyB = 0;
     int64_t modGuid = 0;
+    int32_t fusionLevel = 0;
     void* modDataPtr = nullptr;
     std::string nameZh;
     std::string descZh;
     std::string descEn;
+    std::string descRange;
+    std::string descL0;
+    std::string descL5;
+    std::string descL10;
     bool localized = false;
 };
 
@@ -1188,6 +1282,7 @@ static std::vector<ClassFactionEntry> g_classFactions;
 static std::vector<StatEnumEntry> g_itemStatTypes;
 static std::unordered_map<int32_t, std::string> g_statTypeNames;
 static std::unordered_map<int32_t, std::string> g_enemyTypeNames;
+static std::unordered_map<uint32_t, std::string> g_gemFamilyNames;
 
 // Boss / NPC Spawner Catalog (discovered live from Frame->InstanceDataStorage)
 struct NpcSpawnerRecord {
@@ -1309,6 +1404,7 @@ struct SpawnJob {
     int32_t fusionLinks = -1; // -1 = auto, 0..2 = fusion link count (unique auto-links when slots >= 2)
     std::vector<CustomEnchSpec> enchants;
     std::vector<int64_t> gems; // up to 4
+    std::vector<int64_t> weaponRunes; // optional cloned weapon runes (up to 8)
 
     bool done = false;
     bool ok = false;
@@ -1649,11 +1745,13 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
                 uint32_t famA = *(uint32_t*)(elem + 0x00);
                 uint32_t famB = *(uint32_t*)(elem + 0x04);
                 int64_t modGuid = *(int64_t*)(elem + 0x08);
+                int32_t fusionLvl = *(int32_t*)(elem + 0x10);
                 if (famA == 0 || famB == 0 || modGuid == 0) continue;
                 GemFusionRecord gf;
                 gf.familyA = famA;
                 gf.familyB = famB;
                 gf.modGuid = modGuid;
+                gf.fusionLevel = (fusionLvl >= 0 && fusionLvl <= 20) ? fusionLvl : 0;
                 auto mpit = modDataByGuid.find(modGuid);
                 if (mpit != modDataByGuid.end()) gf.modDataPtr = mpit->second;
                 gemFusions.push_back(std::move(gf));
@@ -1822,6 +1920,8 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
                 else if (strcmp(cname, "RingsData") == 0 || strcmp(cname, "RingsStaticData") == 0) it.armorType = 5;
             } else if (strcmp(cname, "EnchantGemItemData") == 0 && g_fnGetEnchantForItemType) {
                 it.gemFamily = *(int32_t*)((uintptr_t)obj + 0x108);
+                it.gemLevel = (it.dropLevel + 1) / 4;
+                if (it.gemLevel < 0) it.gemLevel = 0;
                 uint16_t gsref = *(uint16_t*)((uintptr_t)obj + 0x118);
                 if (gsref != 0 && it.guid != 0) gemSmallRef[gsref] = it.guid;
                 static const int32_t slotTypes[] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 23};
@@ -1907,6 +2007,68 @@ static void ScanAllAssetsOnMainThread(void* assetCtx) {
            g_items.size(), g_enchants.size(), g_setModKeys.size(), g_classTraits.size(), inDbTraits, g_cerimCores.size(), g_gemFusions.size(), g_classFactions.size(), g_upgradeMaxByGuid.size(), count);
 }
 
+static void EnsureExaltPowerBonusLoaded(void* assetCtx) {
+    if (g_exaltPowerBonusLoaded || !assetCtx || !g_fnGetExaltPowerBonus) return;
+    g_exaltPowerBonusLoaded = true;
+    for (int32_t s = 0; s <= 3; ++s) {
+        int32_t v = g_fnGetExaltPowerBonus(assetCtx, s, nullptr);
+        if (v < -0x100000 || v > 0x100000) v = 0;
+        g_exaltPowerBonusLfp[s] = v;
+    }
+    LogMsg("ExaltPowerBonus LFP loaded: [0]=%d (%.3f), [1]=%d (%.3f), [2]=%d (%.3f), [3]=%d (%.3f)",
+           g_exaltPowerBonusLfp[0], g_exaltPowerBonusLfp[0] / 65536.0,
+           g_exaltPowerBonusLfp[1], g_exaltPowerBonusLfp[1] / 65536.0,
+           g_exaltPowerBonusLfp[2], g_exaltPowerBonusLfp[2] / 65536.0,
+           g_exaltPowerBonusLfp[3], g_exaltPowerBonusLfp[3] / 65536.0);
+}
+
+static std::string ResolveModifierDescOnMainThread(void* assetCtx, void* modWrapper, int32_t level, int32_t customScalerLfp, bool extractRanges) {
+    static std::atomic<int> s_resolveFailCount{0};
+    if (!assetCtx || !modWrapper || !g_miResolveDescription5 || !g_miLocStrToStringForMigration ||
+        !g_il2cpp.runtime_invoke || !g_il2cpp.object_unbox) return "";
+    if (s_resolveFailCount.load(std::memory_order_relaxed) >= 64) return "";
+
+    QScalingMeta meta;
+    meta.CustomScaler = customScalerLfp;
+    meta.Level = level << 16;
+    uint8_t bRanges = extractRanges ? 1 : 0;
+    int32_t valueStyle = 0; // DescriptionValueStyle.Normal
+    void* params[5] = { modWrapper, assetCtx, &meta, &bRanges, &valueStyle };
+    void* exc = nullptr;
+    void* boxedLocStr = g_il2cpp.runtime_invoke(g_miResolveDescription5, nullptr, params, &exc);
+    if (exc != nullptr) {
+        int fc = s_resolveFailCount.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (fc <= 5 || fc == 64) {
+            const Il2CppClass* ek = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(exc) : nullptr;
+            const char* en = (ek && g_il2cpp.class_get_name) ? g_il2cpp.class_get_name(ek) : "UnknownException";
+            LogMsg("WARN: ResolveDescription(5) threw %s (count=%d)", en ? en : "?", fc);
+        }
+        return "";
+    }
+    if (!boxedLocStr) return "";
+
+    void* unboxedLocStr = g_il2cpp.object_unbox(boxedLocStr);
+    if (!unboxedLocStr) return "";
+
+    void* strParams[1] = { unboxedLocStr };
+    void* exc2 = nullptr;
+    void* strRet = g_il2cpp.runtime_invoke(g_miLocStrToStringForMigration, nullptr, strParams, &exc2);
+    if (exc2 != nullptr) {
+        int fc = s_resolveFailCount.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (fc <= 5 || fc == 64) {
+            const Il2CppClass* ek = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(exc2) : nullptr;
+            const char* en = (ek && g_il2cpp.class_get_name) ? g_il2cpp.class_get_name(ek) : "UnknownException";
+            LogMsg("WARN: ToStringForMigration(LocStr) threw %s (count=%d)", en ? en : "?", fc);
+        }
+        return "";
+    }
+    if (!strRet) return "";
+    std::string raw = Il2CppStringToUtf8((Il2CppString*)strRet);
+    std::string clean = StripUnityRichText(raw);
+    if (IsPlaceholderLocText(clean)) return "";
+    return clean;
+}
+
 static void LocalizeOneItem(void* assetCtx, ItemRecord& it) {
     if (it.localized || !g_fnFindWrapperImpl) return;
     void* wrapper = g_fnFindWrapperImpl(assetCtx, it.guid, nullptr);
@@ -1917,7 +2079,8 @@ static void LocalizeOneItem(void* assetCtx, ItemRecord& it) {
         std::string nmEn = ReadLocalizedMessageEn(nameMsg);
         if (nm.empty() && g_fnGetNameLegacy) {
             Il2CppString* legacy = g_fnGetNameLegacy(wrapper, nullptr);
-            nm = Il2CppStringToUtf8(legacy);
+            std::string leg = TrimString(Il2CppStringToUtf8(legacy));
+            if (!IsPlaceholderLocText(leg)) nm = leg;
         }
         if (!nm.empty()) it.nameZh = nm;
         if (!nmEn.empty()) it.nameEn = nmEn;
@@ -1948,17 +2111,35 @@ static void LocalizeOneItem(void* assetCtx, ItemRecord& it) {
             it.descZh = ds;
         }
     }
+    // For gems: resolve exact concrete slot effect description at this gem's official gemLevel = (dropLevel + 1) / 4
+    if (it.className == "EnchantGemItemData" && !it.gemSlotEnchants.empty()) {
+        it.gemSlotDescs.clear();
+        it.gemSlotDescs.reserve(it.gemSlotEnchants.size());
+        for (const auto& kv : it.gemSlotEnchants) {
+            auto eit = g_enchantByGuid.find(kv.second);
+            if (eit == g_enchantByGuid.end()) continue;
+            int64_t modGuid = g_enchants[eit->second].modifierGuid;
+            if (modGuid == 0) continue;
+            void* modWrapper = g_fnFindWrapperImpl(assetCtx, modGuid, nullptr);
+            if (!modWrapper) continue;
+            std::string res = ResolveModifierDescOnMainThread(assetCtx, modWrapper, it.gemLevel, 0x10000, false);
+            if (!res.empty()) {
+                it.gemSlotDescs.push_back({kv.first, res});
+            }
+        }
+    }
     // If rune has EquippedModifier and empty description, pull from ModifierDataAsset
     if (it.className == "HeroRuneData" && it.runeModifierGuid != 0) {
         void* modWrapper = g_fnFindWrapperImpl(assetCtx, it.runeModifierGuid, nullptr);
         if (modWrapper) {
-            void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
-            if (dd) {
-                std::string ms = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
-                if (!ms.empty()) {
-                    if (!it.descZh.empty()) it.descZh += "\n";
-                    it.descZh += ms;
-                }
+            std::string ms = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 1, 0x10000, false);
+            if (ms.empty()) {
+                void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
+                if (dd) ms = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
+            }
+            if (!ms.empty()) {
+                if (!it.descZh.empty()) it.descZh += "\n";
+                it.descZh += ms;
             }
         }
     }
@@ -1969,6 +2150,7 @@ static bool EvaluateModifierStatAtLevel(void* modDataPtr, int32_t level, int32_t
 
 static void LocalizeOneEnchant(void* assetCtx, EnchantRecord& er) {
     if (er.localized || !g_fnFindWrapperImpl) return;
+    EnsureExaltPowerBonusLoaded(assetCtx);
     if (er.modifierGuid != 0) {
         void* modWrapper = g_fnFindWrapperImpl(assetCtx, er.modifierGuid, nullptr);
         if (modWrapper) {
@@ -1978,6 +2160,7 @@ static void LocalizeOneEnchant(void* assetCtx, EnchantRecord& er) {
             void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
             if (dd) {
                 std::string ds = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
+                std::string dsEn = ReadLocalizedMessageEn(*(void**)((uintptr_t)dd + 0x18));
                 Il2CppListHeader* addList = *(Il2CppListHeader**)((uintptr_t)dd + 0x20);
                 if (addList && addList->items && addList->size > 0 && addList->size <= 8) {
                     void** arr = (void**)((uintptr_t)addList->items + 0x20);
@@ -1987,13 +2170,46 @@ static void LocalizeOneEnchant(void* assetCtx, EnchantRecord& er) {
                             if (!ds.empty()) ds += " / ";
                             ds += extra;
                         }
+                        std::string extraEn = ReadLocalizedMessageEn(arr[k]);
+                        if (!extraEn.empty()) {
+                            if (!dsEn.empty()) dsEn += " / ";
+                            dsEn += extraEn;
+                        }
                     }
                 }
                 er.descZh = ds;
+                er.descEn = dsEn;
+            }
+            // Resolve official formatted range & anchor values via DescriptionDataProviderExtensions::ResolveDescription(5)
+            std::string rRange = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 0, 0x10000, true);
+            if (!rRange.empty()) er.descRange = rRange;
+            std::string rL0 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 0, 0x10000, false);
+            std::string rL10 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 10, 0x10000, false);
+            if (!rL0.empty()) er.descL0 = rL0;
+            if (!rL10.empty()) er.descL10 = rL10;
+            if (!rL0.empty() && rL0 != rL10) {
+                std::string rL5 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 5, 0x10000, false);
+                if (!rL5.empty()) er.descL5 = rL5;
+            }
+            if (g_exaltPowerBonusLfp[3] != 0) {
+                std::string rEx3 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 10, 0x10000 + g_exaltPowerBonusLfp[3], false);
+                if (!rEx3.empty() && rEx3 != er.descL10) er.descL10E3 = rEx3;
             }
         }
     }
     if (er.modDataPtr) {
+        if (assetCtx && g_miModifierDataIsExaltable && g_il2cpp.runtime_invoke && g_il2cpp.object_unbox) {
+            void* exParams[1] = { assetCtx };
+            void* exExc = nullptr;
+            void* boxedBool = g_il2cpp.runtime_invoke(g_miModifierDataIsExaltable, er.modDataPtr, exParams, &exExc);
+            if (!exExc && boxedBool) {
+                uint8_t* pBool = (uint8_t*)g_il2cpp.object_unbox(boxedBool);
+                if (pBool) {
+                    er.isExaltable = (*pBool != 0);
+                    er.hasExaltCheck = true;
+                }
+            }
+        }
         int32_t st1 = -1, mt1 = 0, st2 = -1, mt2 = 0;
         double v1 = 0.0, v2 = 0.0;
         if (EvaluateModifierStatAtLevel(er.modDataPtr, 1, st1, mt1, v1) &&
@@ -2039,6 +2255,8 @@ static void LocalizeOneSetMod(void* assetCtx, SetModifierRecord& smr) {
             if (dd) {
                 smr.descZh = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
             }
+            std::string res = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 1, 0x10000, false);
+            if (!res.empty()) smr.descResolved = res;
         }
     }
     int32_t st = -1, mt = 0;
@@ -2060,10 +2278,15 @@ static void LocalizeOneClassTrait(void* assetCtx, ClassTraitRecord& tr) {
         if (modWrapper) {
             std::string nm = ReadLocalizedMessageZh(*(void**)((uintptr_t)modWrapper + 0x90));
             if (!nm.empty()) tr.nameZh = nm;
-            void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
-            if (dd) {
-                std::string ds = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
-                if (!ds.empty()) tr.descZh = ds;
+            std::string res = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 1, 0x10000, false);
+            if (!res.empty()) {
+                tr.descZh = res;
+            } else {
+                void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
+                if (dd) {
+                    std::string ds = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
+                    if (!ds.empty()) tr.descZh = ds;
+                }
             }
         }
     }
@@ -2077,10 +2300,15 @@ static void LocalizeOneCerimCore(void* assetCtx, CerimCoreRecord& cr) {
         if (modWrapper) {
             std::string nm = ReadLocalizedMessageZh(*(void**)((uintptr_t)modWrapper + 0x90));
             if (!nm.empty()) cr.nameZh = nm;
-            void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
-            if (dd) {
-                std::string ds = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
-                if (!ds.empty()) cr.descZh = ds;
+            std::string res = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 1, 0x10000, false);
+            if (!res.empty()) {
+                cr.descZh = res;
+            } else {
+                void* dd = *(void**)((uintptr_t)modWrapper + 0x98);
+                if (dd) {
+                    std::string ds = ReadLocalizedMessageZh(*(void**)((uintptr_t)dd + 0x18));
+                    if (!ds.empty()) cr.descZh = ds;
+                }
             }
         }
     }
@@ -2110,6 +2338,17 @@ static void LocalizeOneGemFusion(void* assetCtx, GemFusionRecord& gf) {
                 }
                 if (!ds.empty()) gf.descZh = ds;
                 if (!dsEn.empty()) gf.descEn = dsEn;
+            }
+            // Resolve official concrete fusion descriptions at L0, L5, L10 and range
+            std::string rRange = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 0, 0x10000, true);
+            if (!rRange.empty()) gf.descRange = rRange;
+            std::string rL0 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 0, 0x10000, false);
+            std::string rL10 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 10, 0x10000, false);
+            if (!rL0.empty()) gf.descL0 = rL0;
+            if (!rL10.empty()) gf.descL10 = rL10;
+            if (!rL0.empty() && rL0 != rL10) {
+                std::string rL5 = ResolveModifierDescOnMainThread(assetCtx, modWrapper, 5, 0x10000, false);
+                if (!rL5.empty()) gf.descL5 = rL5;
             }
         }
     }
@@ -2186,7 +2425,7 @@ static void ProcessStatQueryOnMainThread(void* assetCtx) {
                 snprintf(numBuf, sizeof(numBuf), "%.4f", val);
                 out += "{\"modGuid\":\"" + std::to_string((long long)mg) +
                        "\",\"name\":\"" + JsonEscape(sm.nameZh) +
-                       "\",\"desc\":\"" + JsonEscape(sm.descZh) +
+                       "\",\"desc\":\"" + JsonEscape(!sm.descResolved.empty() ? sm.descResolved : sm.descZh) +
                        "\",\"statType\":" + std::to_string(st) +
                        ",\"statName\":\"" + JsonEscape(stName) +
                        "\",\"modType\":" + std::to_string(mt) +
@@ -2216,6 +2455,9 @@ static void Hook_UpdatePendingLoads(void* thisAssetCtx, void* methodInfo) {
 
     if (!g_catalogScanned) {
         ScanAllAssetsOnMainThread(thisAssetCtx);
+    }
+    if (g_catalogScanned && !g_exaltPowerBonusLoaded) {
+        EnsureExaltPowerBonusLoaded(thisAssetCtx);
     }
 
     // Handle any urgent on-demand stat query & extra Cerim Core localization
@@ -2260,7 +2502,29 @@ static void Hook_UpdatePendingLoads(void* thisAssetCtx, void* methodInfo) {
             batch++;
         }
         if (g_warmItemIdx >= g_items.size() && g_warmEnchIdx >= g_enchants.size() && g_warmSetModIdx >= g_setModKeys.size() && g_warmTraitIdx >= g_classTraits.size() && g_warmCoreIdx >= g_cerimCores.size() && g_warmFusionIdx >= g_gemFusions.size()) {
-            LogMsg("Chinese localization warmup complete (%d/%d).", g_localizedDone.load(), g_localizedTotal.load());
+            int eRes = 0, gRes = 0, fRes = 0;
+            std::string sampleE, sampleG, sampleF;
+            for (const auto& er : g_enchants) {
+                if (!er.descL0.empty() || !er.descRange.empty()) {
+                    eRes++;
+                    if (sampleE.empty() && !er.descL0.empty()) sampleE = er.descRange + " | L0=" + er.descL0 + " | L10=" + er.descL10;
+                }
+            }
+            for (const auto& it : g_items) {
+                if (!it.gemSlotDescs.empty()) {
+                    gRes++;
+                    if (sampleG.empty()) sampleG = it.nameZh + " -> " + it.gemSlotDescs[0].second;
+                }
+            }
+            for (const auto& gf : g_gemFusions) {
+                if (!gf.descL0.empty() || !gf.descRange.empty()) {
+                    fRes++;
+                    if (sampleF.empty()) sampleF = !gf.descL10.empty() ? gf.descL10 : gf.descL0;
+                }
+            }
+            LogMsg("Chinese localization warmup complete (%d/%d). Resolved values: ench=%d/%zu gems=%d fusions=%d/%zu",
+                   g_localizedDone.load(), g_localizedTotal.load(), eRes, g_enchants.size(), gRes, fRes, g_gemFusions.size());
+            LogMsg("  Samples | Ench=[%s] | Gem=[%s] | Fusion=[%s]", sampleE.c_str(), sampleG.c_str(), sampleF.c_str());
         }
     }
 
@@ -2764,6 +3028,37 @@ static void ExecuteSpawnJobOnSimThread(void* frame, uint64_t hero, SpawnJob* job
                 for (int s = 0; s < maxGems && s < (int)job->gems.size(); ++s) {
                     if (job->gems[s] != 0) {
                         g_fnSetGemSlot(frame, createdItem, job->gems[s], s, nullptr);
+                    }
+                }
+            }
+
+            // Cloned / custom weapon runes (preserves original weapon runes when cloning equipped/bag weapons!)
+            if (!job->weaponRunes.empty() && itemCopy.className == "WeaponStaticData" && itemCopy.filterType != 23 &&
+                g_fnWeaponGetRuneSlots && g_fnGetWeaponComp && g_fnWeaponSetRuneComp) {
+                QSpanHeroRuneSlot dummySpan = {};
+                g_fnWeaponGetRuneSlots(&dummySpan, frame, createdItem, nullptr);
+                void* wcMi = ReadInitMiSlot(g_miSlotWeaponComp);
+                void* wc = wcMi ? g_fnGetWeaponComp(&createdItem, frame, wcMi) : nullptr;
+                if (wc && (uintptr_t)wc > 0x10000) {
+                    int hwSlots = g_fnWeaponGetRunesSlotCount ? g_fnWeaponGetRunesSlotCount(itemCopy.handType, nullptr) : 4;
+                    if (hwSlots < 1) hwSlots = 4;
+                    if (hwSlots > 8) hwSlots = 8;
+                    int maxR = (int)job->weaponRunes.size();
+                    if (maxR > hwSlots) maxR = hwSlots;
+                    for (int r = 0; r < maxR; ++r) {
+                        int64_t rg = job->weaponRunes[r];
+                        int64_t cur = g_fnWeaponGetRune ? g_fnWeaponGetRune(frame, createdItem, r, nullptr) : 0;
+                        if (cur != 0 && cur == rg) {
+                            if (g_fnWeaponUnlockSlotComp) g_fnWeaponUnlockSlotComp(frame, wc, r, nullptr);
+                            continue;
+                        }
+                        if (cur != 0 && g_fnWeaponClearSlot) {
+                            g_fnWeaponClearSlot(frame, createdItem, r, nullptr);
+                        }
+                        if (rg != 0) {
+                            if (g_fnWeaponUnlockSlotComp) g_fnWeaponUnlockSlotComp(frame, wc, r, nullptr);
+                            g_fnWeaponSetRuneComp(frame, wc, r, rg, nullptr);
+                        }
                     }
                 }
             }
@@ -4063,17 +4358,24 @@ static std::string LookupGemFusionDescLocked(int64_t gemGuidA, int64_t gemGuidB)
     auto ia = g_itemByGuid.find(gemGuidA);
     auto ib = g_itemByGuid.find(gemGuidB);
     if (ia == g_itemByGuid.end() || ib == g_itemByGuid.end()) return "";
-    uint32_t famA = (uint32_t)g_items[ia->second].gemFamily;
-    uint32_t famB = (uint32_t)g_items[ib->second].gemFamily;
+    const auto& itemA = g_items[ia->second];
+    const auto& itemB = g_items[ib->second];
+    uint32_t famA = (uint32_t)itemA.gemFamily;
+    uint32_t famB = (uint32_t)itemB.gemFamily;
     const GemFusionRecord* gf = FindGemFusionByFamiliesLocked(famA, famB);
     if (!gf) return "";
+    int32_t sumLvl = itemA.gemLevel + itemB.gemLevel;
+    if (sumLvl >= 8 && !gf->descL10.empty()) return gf->descL10;
+    if (sumLvl >= 3 && !gf->descL5.empty()) return gf->descL5;
+    if (!gf->descL0.empty()) return gf->descL0;
+    if (!gf->descRange.empty()) return gf->descRange;
     if (!gf->descZh.empty()) return gf->descZh;
     if (!gf->nameZh.empty()) return gf->nameZh;
     return gf->descEn;
 }
 
-static std::string SerializeBuildItemJson(const BuildItemSpec& it, bool includeFusionDesc = false) {
-    char buf[256];
+static std::string SerializeBuildItemJson(const BuildItemSpec& it, bool includeFusionDesc = false, uint64_t itemRef = 0, const char* location = nullptr) {
+    char buf[320];
     snprintf(buf, sizeof(buf),
              "{\"slot\":%d,\"guid\":\"%lld\",\"level\":%d,\"rarity\":%d,\"traitGuid\":\"%lld\",\"gemSlotCount\":%d,\"fusionLinks\":%d,\"explicitWeaponRunes\":%s,\"fillEmptyWeaponRunes\":%s,\"gems\":[",
              it.slot, (long long)it.guid, it.level, it.rarity, (long long)it.traitGuid,
@@ -4097,10 +4399,25 @@ static std::string SerializeBuildItemJson(const BuildItemSpec& it, bool includeF
         out += "\"" + std::to_string((long long)it.weaponRunes[i]) + "\"";
     }
     out += "]";
+    if (itemRef != 0) {
+        snprintf(buf, sizeof(buf), ",\"itemRef\":\"%llu\"", (unsigned long long)itemRef);
+        out += buf;
+    }
+    if (location && *location) {
+        out += ",\"location\":\"";
+        out += location;
+        out += "\"";
+    }
     if (includeFusionDesc && it.fusionLinks > 0 && it.gems.size() >= 2) {
         std::string fdesc = LookupGemFusionDescLocked(it.gems[0], it.gems[1]);
         if (!fdesc.empty()) {
             out += ",\"fusionDesc\":\"" + JsonEscape(fdesc) + "\"";
+        }
+    }
+    if (includeFusionDesc && it.fusionLinks >= 2 && it.gems.size() >= 4) {
+        std::string fdesc2 = LookupGemFusionDescLocked(it.gems[2], it.gems[3]);
+        if (!fdesc2.empty()) {
+            out += ",\"fusionDesc2\":\"" + JsonEscape(fdesc2) + "\"";
         }
     }
     out += "}";
@@ -6481,6 +6798,108 @@ static void ExecuteBuildApplyJobOnSimThread(void* frame, uint64_t hero, BuildApp
 }
 
 // ============================================================
+// Live Equipped & Backpack Equippable Gear Snapshot (/api/inventory)
+// ============================================================
+struct InventorySnapshotJob {
+    bool done = false;
+    bool ok = false;
+    std::string json;
+};
+static std::mutex g_invSnapMutex;
+static std::condition_variable g_invSnapCv;
+static std::vector<InventorySnapshotJob*> g_invSnapQueue;
+
+static void ExecuteInventorySnapshotOnSimThread(void* frame, uint64_t hero, InventorySnapshotJob* job) {
+    if (!frame || hero == 0) {
+        job->ok = false;
+        job->json = "{\"ok\":false,\"inWorld\":false,\"equipped\":[],\"bag\":[],\"message\":\"未检测到活跃角色，请先进入游戏世界\"}";
+        return;
+    }
+
+    struct CapturedGearEntry {
+        uint64_t itemRef = 0;
+        BuildItemSpec spec;
+    };
+    std::vector<CapturedGearEntry> equippedList;
+    std::vector<CapturedGearEntry> bagList;
+    std::vector<uint64_t> seenRefs;
+
+    auto sanitizeClonedSpec = [](BuildItemSpec& spec) {
+        for (auto& es : spec.enchants) {
+            if (es.qualityPct > 100) es.qualityPct = 100;
+            if (es.qualityPct < 0) es.qualityPct = 0;
+            if (es.exaltStacks < 0) es.exaltStacks = 0;
+            if (es.exaltStacks > 3) es.exaltStacks = 3;
+        }
+    };
+
+    // 1) Equipped gear (13 slots)
+    void* equipComp = GetHeroEquipCompOnSimThread(frame, hero);
+    if (equipComp && g_fnEquipGetItemEntity) {
+        for (int i = 0; i < 13; ++i) {
+            int32_t slot = ALL_EQUIP_SLOTS[i];
+            uint64_t iref = g_fnEquipGetItemEntity(equipComp, frame, slot, nullptr);
+            if (iref == 0) continue;
+            seenRefs.push_back(iref);
+            BuildItemSpec spec;
+            if (ReadItemSpecOnSimThread(frame, iref, slot, spec) && spec.guid != 0) {
+                sanitizeClonedSpec(spec);
+                equippedList.push_back({ iref, std::move(spec) });
+            }
+        }
+    }
+
+    // 2) Backpack equippable gear (exclude already-equipped refs)
+    if (g_fnGetInventoryItems && g_fnGetInventoryEnumerator && g_fnInventoryMoveNext) {
+        QInventoryEnumerableRaw en = {};
+        g_fnGetInventoryItems(&en, frame, hero, 0, 0, nullptr);
+        QInventoryEnumeratorRaw itor = {};
+        g_fnGetInventoryEnumerator(&itor, &en, nullptr);
+        int guard = 0;
+        while (guard++ < 1024 && g_fnInventoryMoveNext(&itor, nullptr)) {
+            uint64_t iref = *(uint64_t*)(itor.Raw + 0x2E0);
+            if (iref == 0) continue;
+            bool dup = false;
+            for (uint64_t r : seenRefs) if (r == iref) { dup = true; break; }
+            if (dup) continue;
+            seenRefs.push_back(iref);
+
+            BuildItemSpec spec;
+            if (!ReadItemSpecOnSimThread(frame, iref, -1, spec) || spec.guid == 0) continue;
+
+            bool isEquip = false;
+            {
+                std::lock_guard<std::mutex> lk(g_catalogMutex);
+                auto it = g_itemByGuid.find(spec.guid);
+                if (it != g_itemByGuid.end()) isEquip = g_items[it->second].isEquippable;
+            }
+            if (!isEquip) continue;
+            sanitizeClonedSpec(spec);
+            bagList.push_back({ iref, std::move(spec) });
+        }
+    }
+
+    std::string out;
+    out.reserve((equippedList.size() + bagList.size()) * 256 + 128);
+    {
+        std::lock_guard<std::mutex> lk(g_catalogMutex);
+        out += "{\"ok\":true,\"inWorld\":true,\"equipped\":[";
+        for (size_t i = 0; i < equippedList.size(); ++i) {
+            if (i) out += ",";
+            out += SerializeBuildItemJson(equippedList[i].spec, true, equippedList[i].itemRef, "equipped");
+        }
+        out += "],\"bag\":[";
+        for (size_t i = 0; i < bagList.size(); ++i) {
+            if (i) out += ",";
+            out += SerializeBuildItemJson(bagList[i].spec, true, bagList[i].itemRef, "bag");
+        }
+        out += "]}";
+    }
+    job->ok = true;
+    job->json = std::move(out);
+}
+
+// ============================================================
 // Read-Only Hero Stats & Equipment Diagnostic Endpoint (/api/debug/hero-stats)
 // ============================================================
 struct HeroStatsDebugJob {
@@ -6959,6 +7378,22 @@ static void Hook_CommandSysUpdate(void* thisCmdSys, void* frame, void* methodInf
             }
         }
         g_buildJobCv.notify_all();
+    }
+
+    std::vector<InventorySnapshotJob*> invJobs;
+    {
+        std::lock_guard<std::mutex> lk(g_invSnapMutex);
+        if (!g_invSnapQueue.empty()) invJobs.swap(g_invSnapQueue);
+    }
+    if (!invJobs.empty()) {
+        for (InventorySnapshotJob* job : invJobs) {
+            ExecuteInventorySnapshotOnSimThread(frame, hero, job);
+            {
+                std::lock_guard<std::mutex> lk(g_invSnapMutex);
+                job->done = true;
+            }
+        }
+        g_invSnapCv.notify_all();
     }
 
     std::vector<HeroStatsDebugJob*> hdJobs;
@@ -7470,7 +7905,7 @@ static std::string BuildStatusJson() {
         "{\"ready\":%s,\"inWorld\":%s,\"heroEntity\":\"%llu\",\"insightMultiplier\":%.1f,"
         "\"bossHpMultiplier\":%.2f,\"enemyHpMultiplier\":%.2f,\"summonedCount\":%d,"
         "\"itemCount\":%zu,\"enchantCount\":%zu,\"localizedDone\":%d,\"localizedTotal\":%d,"
-        "\"version\":\"1.2.3\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
+        "\"version\":\"1.3.0\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
         g_catalogScanned ? "true" : "false",
         inWorld ? "true" : "false",
         (unsigned long long)hero,
@@ -7594,6 +8029,7 @@ static std::string BuildCatalogJson() {
         out += ",\"eCls\":\""; out += num; out += "\"";
         if (!it.gemSlotEnchants.empty()) {
             out += ",\"gemFam\":" + std::to_string(it.gemFamily);
+            out += ",\"gemLvl\":" + std::to_string(it.gemLevel);
             out += ",\"gemSlots\":{";
             for (size_t g = 0; g < it.gemSlotEnchants.size(); ++g) {
                 if (g) out += ",";
@@ -7601,6 +8037,14 @@ static std::string BuildCatalogJson() {
                 out += "\"" + std::to_string(it.gemSlotEnchants[g].first) + "\":\"" + num + "\"";
             }
             out += "}";
+            if (!it.gemSlotDescs.empty()) {
+                out += ",\"gemSlotDescs\":{";
+                for (size_t g = 0; g < it.gemSlotDescs.size(); ++g) {
+                    if (g) out += ",";
+                    out += "\"" + std::to_string(it.gemSlotDescs[g].first) + "\":\"" + JsonEscape(it.gemSlotDescs[g].second) + "\"";
+                }
+                out += "}";
+            }
         }
         if (!it.uniqueEnchants.empty()) {
             out += ",\"uEnch\":[";
@@ -7639,7 +8083,7 @@ static std::string BuildCatalogJson() {
         char vbuf[64];
         snprintf(vbuf, sizeof(vbuf), "%.4f", sm.baseVal);
         out += "\""; out += num; out += "\":{\"name\":\""; out += JsonEscape(sm.nameZh);
-        out += "\",\"desc\":\""; out += JsonEscape(sm.descZh);
+        out += "\",\"desc\":\""; out += JsonEscape(!sm.descResolved.empty() ? sm.descResolved : sm.descZh);
         out += "\",\"statType\":" + std::to_string(sm.statType);
         out += ",\"statName\":\"" + JsonEscape(stName);
         out += "\",\"modType\":" + std::to_string(sm.modType);
@@ -7658,7 +8102,7 @@ static std::string BuildCatalogJson() {
 static std::string BuildModifiersJson() {
     std::lock_guard<std::mutex> lk(g_catalogMutex);
     std::string out;
-    out.reserve(g_enchants.size() * 200 + 64);
+    out.reserve(g_enchants.size() * 260 + g_gemFusions.size() * 220 + 1024);
     out += "{\"enchantments\":[";
     for (size_t i = 0; i < g_enchants.size(); ++i) {
         const auto& er = g_enchants[i];
@@ -7669,6 +8113,24 @@ static std::string BuildModifiersJson() {
         out += "\",\"id\":\""; out += JsonEscape(er.shortId);
         out += "\",\"name\":\""; out += JsonEscape(er.nameZh);
         out += "\",\"desc\":\""; out += JsonEscape(er.descZh);
+        if (!er.descEn.empty() && er.descEn != er.descZh) {
+            out += "\",\"enDesc\":\""; out += JsonEscape(er.descEn);
+        }
+        if (!er.descRange.empty()) {
+            out += "\",\"descRange\":\""; out += JsonEscape(er.descRange);
+        }
+        if (!er.descL0.empty()) {
+            out += "\",\"descL0\":\""; out += JsonEscape(er.descL0);
+        }
+        if (!er.descL5.empty()) {
+            out += "\",\"descL5\":\""; out += JsonEscape(er.descL5);
+        }
+        if (!er.descL10.empty() && er.descL10 != er.descL0) {
+            out += "\",\"descL10\":\""; out += JsonEscape(er.descL10);
+        }
+        if (!er.descL10E3.empty()) {
+            out += "\",\"descL10E3\":\""; out += JsonEscape(er.descL10E3);
+        }
         out += "\",\"dropLvl\":" + std::to_string(er.dropLevel);
         out += ",\"itemMask\":" + std::to_string(er.itemTypeMask);
         snprintf(num, sizeof(num), "%lld", (long long)er.classTypeMask);
@@ -7676,12 +8138,63 @@ static std::string BuildModifiersJson() {
         out += "\",\"grp\":" + std::to_string(er.groupType);
         out += ",\"type\":" + std::to_string(er.enchType);
         out += ",\"dbl2h\":" + std::string(er.twoHandedDouble ? "true" : "false");
+        bool canQ = (!er.descL10.empty() && er.descL10 != er.descL0) ||
+                    (er.hasRange && std::abs(er.valMax - er.valMin) > 1e-4);
+        bool canEx = (er.enchType != 2) &&
+                     (er.hasExaltCheck ? (er.isExaltable && !er.descL10E3.empty()) : !er.descL10E3.empty());
+        out += ",\"canQ\":" + std::string(canQ ? "true" : "false");
+        out += ",\"canEx\":" + std::string(canEx ? "true" : "false");
+        if (er.hasExaltCheck) {
+            out += ",\"exOk\":" + std::string(er.isExaltable ? "true" : "false");
+        }
         if (er.hasRange) {
             char vbuf[96];
             snprintf(vbuf, sizeof(vbuf), ",\"mt\":%d,\"vmin\":%.4f,\"vmax\":%.4f", er.statModType, er.valMin, er.valMax);
             out += vbuf;
         }
         out += "}";
+    }
+    char exBuf[128];
+    snprintf(exBuf, sizeof(exBuf), "],\"exaltBonus\":[%.4f,%.4f,%.4f,%.4f],\"gemFamilies\":{",
+             g_exaltPowerBonusLfp[0] / 65536.0,
+             g_exaltPowerBonusLfp[1] / 65536.0,
+             g_exaltPowerBonusLfp[2] / 65536.0,
+             g_exaltPowerBonusLfp[3] / 65536.0);
+    out += exBuf;
+    bool firstFam = true;
+    for (const auto& kv : g_gemFamilyNames) {
+        if (!firstFam) out += ",";
+        firstFam = false;
+        out += "\"" + std::to_string(kv.first) + "\":\"" + JsonEscape(kv.second) + "\"";
+    }
+    out += "},\"gemFusions\":[";
+    for (size_t i = 0; i < g_gemFusions.size(); ++i) {
+        const auto& gf = g_gemFusions[i];
+        if (i) out += ",";
+        char num[64];
+        snprintf(num, sizeof(num), "%lld", (long long)gf.modGuid);
+        out += "{\"famA\":" + std::to_string(gf.familyA);
+        out += ",\"famB\":" + std::to_string(gf.familyB);
+        out += ",\"modGuid\":\""; out += num;
+        out += "\",\"level\":" + std::to_string(gf.fusionLevel);
+        out += ",\"name\":\""; out += JsonEscape(gf.nameZh);
+        out += "\",\"desc\":\""; out += JsonEscape(gf.descZh);
+        if (!gf.descEn.empty() && gf.descEn != gf.descZh) {
+            out += "\",\"enDesc\":\""; out += JsonEscape(gf.descEn);
+        }
+        if (!gf.descRange.empty()) {
+            out += "\",\"descRange\":\""; out += JsonEscape(gf.descRange);
+        }
+        if (!gf.descL0.empty()) {
+            out += "\",\"descL0\":\""; out += JsonEscape(gf.descL0);
+        }
+        if (!gf.descL5.empty()) {
+            out += "\",\"descL5\":\""; out += JsonEscape(gf.descL5);
+        }
+        if (!gf.descL10.empty() && gf.descL10 != gf.descL0) {
+            out += "\",\"descL10\":\""; out += JsonEscape(gf.descL10);
+        }
+        out += "\"}";
     }
     out += "]}";
     return out;
@@ -7779,6 +8292,18 @@ static void HandleHttpClient(SOCKET sock) {
         SendHttpResponse(sock, 200, "application/json; charset=utf-8", BuildCatalogJson());
     } else if (method == "GET" && fullPath == "/api/modifiers") {
         SendHttpResponse(sock, 200, "application/json; charset=utf-8", BuildModifiersJson());
+    } else if (method == "GET" && fullPath == "/api/inventory") {
+        InventorySnapshotJob job;
+        {
+            std::unique_lock<std::mutex> lk(g_invSnapMutex);
+            g_invSnapQueue.push_back(&job);
+            g_invSnapCv.wait_for(lk, std::chrono::milliseconds(2500), [&] { return job.done; });
+            if (!job.done) {
+                g_invSnapQueue.erase(std::remove(g_invSnapQueue.begin(), g_invSnapQueue.end(), &job), g_invSnapQueue.end());
+                job.json = "{\"ok\":false,\"inWorld\":false,\"equipped\":[],\"bag\":[],\"message\":\"等待游戏模拟帧超时，请确认已进入游戏世界\"}";
+            }
+        }
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", job.json);
     } else if (method == "GET" && fullPath.rfind("/api/item-stats?", 0) == 0) {
         int64_t guid = 0;
         int32_t lvl = 0;
@@ -7811,6 +8336,7 @@ static void HandleHttpClient(SOCKET sock) {
         job.fusionLinks = (int32_t)ExtractJsonInt64(body, "fusionLinks", -1);
         job.enchants = ParseEnchantsArray(body);
         job.gems = ParseGemsArray(body);
+        job.weaponRunes = ParseInt64ArraySafe(body, "weaponRunes");
 
         if (job.itemGuid == 0) {
             SendHttpResponse(sock, 400, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"无效的物品 GUID\"}");
@@ -8642,6 +9168,22 @@ static void LoadItemStatTypeEnum() {
         LogMsg("Loaded %zu EnemyType enum entries (bossMask=0x%llX): %s",
                g_enemyTypeNames.size(), (unsigned long long)bossMask, etSummary.c_str());
     }
+
+    const Il2CppClass* gfKlass = FindClass("Quantum", "GemFamilyFlags");
+    if (gfKlass) {
+        void* iter5 = nullptr;
+        while (auto f = g_il2cpp.class_get_fields(gfKlass, &iter5)) {
+            int flags = g_il2cpp.field_get_flags(f);
+            if ((flags & 0x40) == 0) continue;
+            uint32_t val = 0;
+            g_il2cpp.field_static_get_value(f, &val);
+            const char* fn = g_il2cpp.field_get_name(f);
+            if (fn && val != 0 && strcmp(fn, "None") != 0 && strcmp(fn, "All") != 0) {
+                g_gemFamilyNames[val] = fn;
+            }
+        }
+        LogMsg("Loaded %zu GemFamilyFlags enum entries", g_gemFamilyNames.size());
+    }
 }
 
 // ============================================================
@@ -8764,6 +9306,7 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_il2cpp.thread_attach = (fn_thread_attach)GetProcAddress(ga, "il2cpp_thread_attach");
     g_il2cpp.thread_detach = (fn_thread_detach)GetProcAddress(ga, "il2cpp_thread_detach");
     g_il2cpp.runtime_invoke = (fn_runtime_invoke)GetProcAddress(ga, "il2cpp_runtime_invoke");
+    g_il2cpp.object_unbox = (fn_object_unbox)GetProcAddress(ga, "il2cpp_object_unbox");
 
     Il2CppDomain* dom = g_il2cpp.domain_get();
     void* attachedThread = (dom && g_il2cpp.thread_attach) ? g_il2cpp.thread_attach(dom) : nullptr;
@@ -8785,6 +9328,39 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_fnGetEnchantForItemType = (fn_GetEnchantForItemType)FindMethod("Quantum", "EnchantGemItemData", "GetEnchantForItemType", 1);
     g_fnGetCoreStat = (fn_GetCoreStat)FindMethod("Quantum", "ItemStatsAPI", "GetCoreStat", 7);
     g_fnEvalCurve = (fn_EvalCurve)FindMethod("Quantum", "BalanceCurve", "Evaluate", 1);
+    g_fnGetExaltPowerBonus = (fn_GetExaltPowerBonus)FindMethod("Quantum", "ScalingDataUtility", "GetExaltPowerBonus", 2);
+    if (const Il2CppClass* dpExtCls = FindClass("Moon.Forsaken", "DescriptionDataProviderExtensions")) {
+        void* miter = nullptr;
+        while (const MethodInfo* m = g_il2cpp.class_get_methods(dpExtCls, &miter)) {
+            const char* mn = g_il2cpp.method_get_name(m);
+            if (mn && strcmp(mn, "ResolveDescription") == 0 && g_il2cpp.method_get_param_count(m) == 5) {
+                g_miResolveDescription5 = m;
+                break;
+            }
+        }
+    }
+    if (const Il2CppClass* migCls = FindClass("Moon.Forsaken", "LocalizationSystemMigrationExtensions")) {
+        void* miter = nullptr;
+        while (const MethodInfo* m = g_il2cpp.class_get_methods(migCls, &miter)) {
+            const char* mn = g_il2cpp.method_get_name(m);
+            if (mn && strcmp(mn, "ToStringForMigration") == 0 && g_il2cpp.method_get_param_count(m) == 1) {
+                g_miLocStrToStringForMigration = m;
+                break;
+            }
+        }
+    }
+    if (const Il2CppClass* modDataCls = FindClass("Quantum", "ModifierData")) {
+        void* miter = nullptr;
+        while (const MethodInfo* m = g_il2cpp.class_get_methods(modDataCls, &miter)) {
+            const char* mn = g_il2cpp.method_get_name(m);
+            if (mn && strcmp(mn, "IsExaltable") == 0 && g_il2cpp.method_get_param_count(m) == 1) {
+                g_miModifierDataIsExaltable = m;
+                break;
+            }
+        }
+    }
+    LogMsg("Description & Scaling APIs: ResolveDescription(5)=%p ToStringForMigration=%p IsExaltable=%p Unbox=%p GetExaltPowerBonus=%p",
+           g_miResolveDescription5, g_miLocStrToStringForMigration, g_miModifierDataIsExaltable, g_il2cpp.object_unbox, g_fnGetExaltPowerBonus);
 
     g_fnFrameGetPlayerHero = (fn_FrameGetPlayerHero)FindMethod("Quantum", "Frame", "GetPlayerHero", 1);
     g_fnInstantiatePickup = (fn_InstantiatePickup)FindMethod("Quantum", "LootSystem", "InstantiatePickup", 3);

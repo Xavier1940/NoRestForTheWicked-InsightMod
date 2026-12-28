@@ -1,9 +1,9 @@
 {
-  "version": "1.2.3",
-  "tag_name": "v1.2.3",
-  "name": "v1.2.3 — 更新弹窗强制置顶防遮挡 + 单实例防重复弹窗",
-  "html_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/tag/v1.2.3",
-  "asset_name": "WickedInsightMod-v1.2.3.zip",
-  "download_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.2.3/WickedInsightMod-v1.2.3.zip",
-  "body": "1. 自动更新窗口（WickedUpdater.exe）升级为 Win32 强制最顶层置顶（HWND_TOPMOST + 跨线程焦点抢占），不再被全屏/无边框游戏窗口或 F7 修改器悬浮层遮挡；\n2. 新增单实例防重机制：重复点击更新按钮时不会再弹出多个重复窗口，而是直接把已打开的更新窗口激活置顶到最前方；\n3. 在游戏内 F7 面板点击「立即自动更新」时自动隐藏悬浮层让路，体验更顺滑。"
+  "version": "1.3.0",
+  "tag_name": "v1.3.0",
+  "name": "v1.3.0 — 词条/宝石/融合全具体数值与实时变动 + 宝石分类排序 + PTR特质全汉化 + 背包装备克隆改装",
+  "html_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/tag/v1.3.0",
+  "asset_name": "WickedInsightMod-v1.3.0.zip",
+  "download_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInsightMod-v1.3.0.zip",
+  "body": "1. 全词条/宝石/宝石融合显示真实具体数值：通过纯动态 IL2CPP 反射接入原版 ResolveDescription、IsExaltable 与 GetExaltPowerBonus，全面消除装备明细、锻造附魔、宝石镶嵌与宝石融合中的 [数值] 占位符；\n2. 锻造附魔智能控件与实时高亮联动：按词条真实缩放能力自动隐藏无效滑块与不可升华选项（诅咒与固定机制词条不再显示无效品质/升华），拖动装备等级、数值品质或切换升华时受影响数值金色高亮实时跳动；\n3. 宝石按类型分组排序 + 实时融合效果预览：锻造宝石槽与图鉴全部按 21 种宝石家族归类并按品阶排序，槽1+2/槽3+4 实时计算并展示融合效果与具体数值；同步修复空白宝石名与符文占位名；\n4. 补全 PTR 未汉化防具/紫装特质中文翻译（同时保留英文检索能力）；\n5. 新增「背包装备 · 克隆改装」功能：实时识别角色身上穿戴与背包内所有装备，一键完整复制等级、品质、特质、宝石、附魔词条与武器符文到锻造工坊自由改装，确认后生成新装备入包，绝不影响原装备！"
 }

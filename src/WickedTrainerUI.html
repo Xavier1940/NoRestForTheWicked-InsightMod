@@ -645,6 +645,21 @@
   .slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .slot-text { font-size: 12px; color: #dbe9f6; line-height: 1.4; }
   .slot-text.curse { color: #f28b93; }
+  .ench-dyn-num {
+    color: var(--brass-hi); font-weight: 700;
+    background: rgba(216, 186, 124, 0.14);
+    padding: 0 3px; border-radius: 2px;
+  }
+  .slot-text.curse .ench-dyn-num {
+    color: #ffb3b9;
+    background: rgba(242, 139, 147, 0.16);
+  }
+  .slot-fixed-tag {
+    font-size: 10.5px; color: var(--stone);
+    border: 1px solid rgba(188, 155, 98, 0.18);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 1px 6px; border-radius: 2px; white-space: nowrap;
+  }
   .rm-btn {
     border: 1px solid rgba(222,107,115,0.35); background: rgba(120,28,34,0.35); color: #f39ba2;
     padding: 2px 7px; cursor: pointer; font-size: 11px; flex-shrink: 0;
@@ -674,12 +689,51 @@
   .gem-slot-k { font-family: var(--font-serif); color: var(--brass-hi); min-width: 68px; flex-shrink: 0; font-weight: 700; }
   .gem-slot-v { color: var(--ivory); line-height: 1.4; }
   .fusion-link-bar {
-    display: flex; align-items: center; gap: 6px;
-    padding: 4px 9px; margin: -2px 0 3px 8px;
+    display: flex; align-items: flex-start; gap: 6px;
+    padding: 5px 9px; margin: -2px 0 3px 8px;
     border-left: 2px solid var(--whisper);
     background: linear-gradient(90deg, rgba(84,184,212,0.14), rgba(84,184,212,0.02));
-    color: #9ce4f7; font-size: 11px; border-radius: 0 3px 3px 0;
+    color: #9ce4f7; font-size: 11px; line-height: 1.45; border-radius: 0 3px 3px 0;
   }
+  .fusion-link-bar.active-fusion {
+    border-left-color: var(--brass-hi);
+    background: linear-gradient(90deg, rgba(216,186,124,0.22), rgba(84,184,212,0.06));
+    color: #f4df9e;
+  }
+  .fusion-link-bar.no-fusion {
+    border-left-color: var(--stone);
+    background: rgba(24, 34, 42, 0.55);
+    color: var(--stone);
+  }
+  .styled-select optgroup { background: #101920; color: #d8ba7c; font-style: normal; font-weight: 700; }
+  .styled-select option { background: #0a1015; color: #f2ead9; font-weight: 400; }
+  .clone-banner {
+    background: linear-gradient(135deg, rgba(46, 98, 134, 0.28), rgba(168, 128, 62, 0.18));
+    border: 1px solid rgba(114, 188, 232, 0.48);
+    border-left: 3px solid var(--whisper);
+    padding: 9px 11px; border-radius: 4px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .clone-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .clone-banner-title { font-family: var(--font-serif); font-size: 12.5px; font-weight: 700; color: #d8f2ff; }
+  .inv-gear-card {
+    background: linear-gradient(180deg, rgba(16, 24, 31, 0.94), rgba(9, 14, 19, 0.97));
+    border: 1px solid rgba(160, 172, 178, 0.16);
+    padding: 10px 12px; cursor: pointer; transition: .15s;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .inv-gear-card:hover { border-color: var(--brass-mid); background: linear-gradient(180deg, rgba(24, 36, 46, 0.95), rgba(13, 20, 26, 0.98)); }
+  .inv-gear-card.selected {
+    border-color: var(--whisper);
+    background: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(78, 174, 242, 0.18), transparent 70%), linear-gradient(180deg, rgba(20, 32, 42, 0.96), rgba(10, 16, 21, 0.98));
+    box-shadow: 0 0 0 1px rgba(78, 174, 242, 0.28), 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .inv-gear-card.rar-0 { border-left: 2.5px solid var(--r-white); }
+  .inv-gear-card.rar-1 { border-left: 2.5px solid var(--r-blue); }
+  .inv-gear-card.rar-2 { border-left: 2.5px solid var(--r-purple); }
+  .inv-gear-card.rar-3 { border-left: 2.5px solid var(--r-gold); }
+  .loc-badge-eq { font-size: 10.5px; padding: 1px 6px; background: rgba(54, 134, 196, 0.22); color: #9ad8ff; border: 1px solid rgba(78, 174, 242, 0.42); white-space: nowrap; }
+  .loc-badge-bag { font-size: 10.5px; padding: 1px 6px; background: rgba(188, 155, 98, 0.16); color: var(--brass-hi); border: 1px solid rgba(188, 155, 98, 0.36); white-space: nowrap; }
   .global-fallback-banner {
     grid-column: 1 / -1;
     padding: 7px 12px;
@@ -766,7 +820,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.2.3</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.3.0</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -854,6 +908,7 @@ const CAT_SVGS = {
   class_insight: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/><circle cx="12" cy="12" r="2.2"/></svg>`,
   boss_summon: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M6 10C6 6.5 8.7 4 12 4C15.3 4 18 6.5 18 10V14C18 16 16.5 17 15 17.5V20H9V17.5C7.5 17 6 16 6 14V10Z"/><path d="M6 9L3 5M18 9L21 5"/><circle cx="9.6" cy="11.2" r="1.2" fill="currentColor"/><circle cx="14.4" cy="11.2" r="1.2" fill="currentColor"/><path d="M10.5 17V20M13.5 17V20"/></svg>`,
   build_loadouts: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 2L5 5V11C5 16.2 8 20 12 22C16 20 19 16.2 19 11V5L12 2Z"/><path d="M9 11L11 13L15.5 8.5"/></svg>`,
+  bag_modify: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M6 8H18L19 20H5L6 8Z"/><path d="M9 8V6A3 3 0 0 1 15 6V8"/><path d="M10 13H14M12 11V15"/></svg>`,
   weapon: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M14.5 17.5L3 6V3H6L17.5 14.5M13 19L19 13M16 16L20 20"/></svg>`,
   armor: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><path d="M12 3L4 6V12C4 16.8 7.4 20.4 12 22C16.6 20.4 20 16.8 20 12V6L12 3Z"/></svg>`,
   ring: `<svg class="cat-ico" viewBox="0 0 24 24" stroke-width="1.6"><circle cx="12" cy="14" r="6"/><path d="M9 8L12 4L15 8"/></svg>`,
@@ -924,6 +979,7 @@ const CATEGORIES = [
   { key: 'class_insight', label: '塞利姆·洞察·国度与瘟疫' },
   { key: 'boss_summon', label: 'Boss 召唤 · 随地' },
   { key: 'build_loadouts', label: 'BD 配装 · 一键换装' },
+  { key: 'bag_modify', label: '背包装备 · 克隆改装' },
   { key: 'weapon', label: '武器 · 职业' },
   { key: 'armor', label: '防具 · 套装' },
   { key: 'ring', label: '戒指饰品' },
@@ -1002,6 +1058,270 @@ let allEnchants = [];
 let setModMap = {};
 let enchantByGuid = new Map();
 let gemsList = [];
+let exaltBonus = [0, 0.1, 0.2, 0.3];
+let gemFamiliesMap = {};
+let gemFusionsList = [];
+
+let inventoryState = { inWorld: false, equipped: [], bag: [], loading: false };
+let invLocFilter = 'all'; // 'all' | 'equipped' | 'bag'
+let invCatFilter = 'all'; // 'all' | 'weapon' | 'armor' | 'ring'
+let selectedCloneSource = null; // { itemRef, location, slot, origName, spec }
+
+const GEM_FAMILY_META = {
+  Ruby:         { name: '红宝石 · 火焰', order: 1 },
+  Sapphire:     { name: '蓝宝石 · 寒冷', order: 2 },
+  Topaz:        { name: '黄玉 · 闪电',   order: 3 },
+  Amethyst:     { name: '紫水晶 · 瘟疫', order: 4 },
+  BloodStone:   { name: '血石 · 流血',   order: 5 },
+  Diamond:      { name: '钻石 · 暴击物理', order: 6 },
+  Emerald:      { name: '绿宝石 · 体力速度', order: 7 },
+  Jade:         { name: '玉石 · 体力闪避', order: 8 },
+  Quartz:       { name: '石英 · 专注元素', order: 9 },
+  MoonStone:    { name: '月光石 · 专注法术', order: 10 },
+  Dianite:      { name: '蓝玉 · 闪避机动', order: 11 },
+  Jewel:        { name: '宝石 · 专注全能', order: 12 },
+  Marble:       { name: '大理石 · 生命', order: 13 },
+  Granite:      { name: '花岗岩 · 护甲韧性', order: 14 },
+  ShieldEmblem: { name: '盾徽 · 护盾防御', order: 15 },
+  Fang:         { name: '兽牙 · 反击穿刺', order: 16 },
+  Spike:        { name: '金属钉 · 削韧流血', order: 17 },
+  Feather:      { name: '羽毛 · 移速减重', order: 18 },
+  Skull:        { name: '头骨 · 诅咒高伤', order: 19 },
+  BlackPearl:   { name: '黑珍珠 · 诅咒专精', order: 20 },
+  Meteorite:    { name: '陨石 · 诅咒重击', order: 21 }
+};
+
+const GEM_FAM_NAME_FALLBACK = {
+  Ruby: '红宝石', Sapphire: '蓝宝石', Topaz: '黄玉', Amethyst: '紫水晶', BloodStone: '血石',
+  Diamond: '钻石', Emerald: '绿宝石', Jade: '玉石', Quartz: '石英', MoonStone: '月光石',
+  Dianite: '蓝玉', Jewel: '宝石', Marble: '大理石', Granite: '花岗岩', ShieldEmblem: '盾徽',
+  Fang: '兽牙', Spike: '金属钉', Feather: '羽毛', Skull: '头骨', BlackPearl: '黑珍珠', Meteorite: '陨石'
+};
+
+function getGemFamilyInfo(gemFam) {
+  const key = String(gemFam || 0);
+  let famKey = gemFamiliesMap[key] || '';
+  if (!famKey && gemFam) {
+    for (const [k, v] of Object.entries(gemFamiliesMap)) {
+      if ((Number(k) & Number(gemFam)) !== 0) { famKey = v; break; }
+    }
+  }
+  const meta = GEM_FAMILY_META[famKey];
+  if (meta) return { key: famKey, name: meta.name, shortName: GEM_FAM_NAME_FALLBACK[famKey] || meta.name, order: meta.order };
+  if (famKey) return { key: famKey, name: famKey, shortName: famKey, order: 50 };
+  return { key: 'Other', name: '其他宝石', shortName: '宝石', order: 99 };
+}
+
+const RUNE_ID_ZH = {
+  shallNotPass: '禁行壁垒',
+  aerialBlink: '凌空闪烁',
+  blink: '闪烁',
+  return: '返程',
+  healAura: '治愈光环',
+  repair: '修复',
+  illuminate: '照明',
+  channel: '引导专注',
+  frostThrow: '冰霜投掷',
+  fireThrow: '火焰投掷',
+  plagueThrow: '瘟疫投掷',
+  lightningThrow: '闪电投掷',
+  dashStrike: '冲锋斩',
+  whirlwind: '旋风斩',
+  warcry: '战吼',
+  parry: '招架'
+};
+
+function prettifyCamelCase(id) {
+  return String(id || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim();
+}
+
+function getDisplayItemName(it) {
+  if (!it) return '未知物品';
+  let nm = String(it.name || '').trim();
+  const notSetMatch = nm.match(/^Item name not set in\s+([^!.\s]+)/i);
+  if (notSetMatch) {
+    const rid = notSetMatch[1];
+    return RUNE_ID_ZH[rid] ? `${RUNE_ID_ZH[rid]} (${rid})` : `${prettifyCamelCase(rid)} (未定名)`;
+  }
+  if (!nm || nm === it.id) {
+    if (it.id && RUNE_ID_ZH[it.id]) return RUNE_ID_ZH[it.id];
+    if (it.cat === 'gem') {
+      const fam = getGemFamilyInfo(it.gemFam);
+      const rawId = ((it.enName || it.id || '')).toLowerCase();
+      if (/chipped|shard|fragment/.test(rawId)) return `${fam.shortName}碎片`;
+      if (/flawed|small|minor/.test(rawId)) return `小颗${fam.shortName}`;
+      if (/mottled|pristine|infused|perfect|major|large/.test(rawId)) return `杂色${fam.shortName}`;
+      if (it.enName && !/^Item name not set/i.test(it.enName)) return `${fam.shortName} (${it.enName})`;
+      return `${fam.shortName}${it.dropLvl >= 12 ? '(大)' : (it.dropLvl >= 5 ? '(中)' : '(小)')}`;
+    }
+    if (it.enName && !/^Item name not set/i.test(it.enName)) return it.enName;
+    if (it.id) return prettifyCamelCase(it.id);
+  }
+  return nm;
+}
+
+const PTR_EN_PHRASE_RULES = [
+  [/^Item name not set in\s+([^!.\s]+)!?$/i, (_, id) => RUNE_ID_ZH[id] ? `${RUNE_ID_ZH[id]} (${id})` : prettifyCamelCase(id)],
+  [/^Gain\s+([^:：]+)\s*[:：]\s*(.+)$/i, '获得职业特质【$1：$2】'],
+  [/Being hit grants\s+([^\s]+)\s+Conviction,\s*([^\s]+)\s+while winding up a Charged Attack\.?/i, '受击时获得 $1 层信念，蓄力攻击期间受击获得 $2 层信念。'],
+  [/Being hit grants\s+([^\s]+)\s+Conviction\.?/i, '受击时获得 $1 层信念。'],
+  [/Ripostes?\s+restore\s+([^.]+?)\s+Stamina\.?/i, '反击回复 $1 体力。'],
+  [/Ripostes?\s+restore\s+([^.]+?)\s+Health\.?/i, '反击回复 $1 生命值。'],
+  [/Ripostes?\s+restore\s+([^.]+?)\s+Focus\.?/i, '反击回复 $1 专注值。'],
+  [/While in combat,\s*heal\s+([^.]+?)\s+of your Max Health every second\.?/i, '战斗中每秒回复最大生命值的 $1。'],
+  [/While in combat,\s*restore\s+([^.]+?)\s+(Health|Stamina|Focus) every second\.?/i, (_, v, r) => `战斗中每秒回复 ${v} ${r==='Health'?'生命值':(r==='Stamina'?'体力':'专注值')}。`],
+  [/Spells make you Bleed for\s+([^\s]+)\s+seconds\.\s*While Bleeding,\s*Physical and Bleed damage are increased by\s+([^.]+?)\.\s*Bleed damage you take becomes Regainable Health\.?/i, '施放法术使你流血 $1 秒；流血期间物理与流血伤害提高 $2，且你受到的流血伤害转化为可恢复生命值。'],
+  [/While Bleeding,\s*Physical and Bleed damage are increased by\s+([^.]+?)\.?/i, '流血期间，物理与流血伤害提高 $1。'],
+  [/Bleed damage you take becomes Regainable Health\.?/i, '你受到的流血伤害转化为可恢复生命值。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+against\s+Bleeding enemies\.?/i, '对流血敌人造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+against\s+Burning enemies\.?/i, '对燃烧敌人造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+against\s+Frozen enemies\.?/i, '对冻结敌人造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+against\s+Infected enemies\.?/i, '对染疫敌人造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+against\s+Shocked enemies\.?/i, '对感电敌人造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+while\s+at\s+Full Health\.?/i, '满生命值时造成的伤害提高 $1。'],
+  [/Deal\s+([^.]+?)\s+increased damage\s+while\s+at\s+Low Health\.?/i, '低生命值时造成的伤害提高 $1。'],
+  [/Take\s+([^.]+?)\s+reduced damage\s+while\s+at\s+Full Health\.?/i, '满生命值时受到的伤害降低 $1。'],
+  [/Take\s+([^.]+?)\s+reduced damage\s+while\s+at\s+Low Health\.?/i, '低生命值时受到的伤害降低 $1。'],
+  [/Take\s+([^.]+?)\s+less damage\s+while\s+blocking\.?/i, '格挡时受到的伤害降低 $1。'],
+  [/Gain\s+([^.]+?)\s+Barrier\s+after\s+leaving\s+combat\.?/i, '脱离战斗后获得 $1 护盾。'],
+  [/Gain\s+([^.]+?)\s+Barrier\s+on\s+Kill\.?/i, '击杀敌人时获得 $1 护盾。'],
+  [/Gain\s+([^.]+?)\s+Barrier\s+on\s+Parry\.?/i, '招架成功时获得 $1 护盾。'],
+  [/Gain\s+([^.]+?)\s+Focus\s+on\s+Kill\.?/i, '击杀敌人时获得 $1 专注值。'],
+  [/Gain\s+([^.]+?)\s+Focus\s+on\s+Hit\.?/i, '命中时获得 $1 专注值。'],
+  [/Gain\s+([^.]+?)\s+Focus\s+on\s+Parry\.?/i, '招架时获得 $1 专注值。'],
+  [/Gain\s+([^.]+?)\s+Focus\s+on\s+Block\.?/i, '格挡时获得 $1 专注值。'],
+  [/Gain\s+([^.]+?)\s+Focus\s+on\s+Dodge\.?/i, '闪避时获得 $1 专注值。'],
+  [/Gain\s+([^.]+?)\s+Health\s+on\s+Kill\.?/i, '击杀敌人时回复 $1 生命值。'],
+  [/Gain\s+([^.]+?)\s+Health\s+on\s+Hit\.?/i, '命中时回复 $1 生命值。'],
+  [/Gain\s+([^.]+?)\s+Health\s+on\s+Parry\.?/i, '招架时回复 $1 生命值。'],
+  [/Gain\s+([^.]+?)\s+Stamina\s+on\s+Kill\.?/i, '击杀敌人时回复 $1 体力。'],
+  [/Gain\s+([^.]+?)\s+Stamina\s+on\s+Parry\.?/i, '招架时回复 $1 体力。'],
+  [/Gain\s+([^.]+?)\s+Stamina\s+on\s+Dodge\.?/i, '闪避时回复 $1 体力。'],
+  [/Gain\s+([^.]+?)\s+Armor Penetration\.?/i, '获得 $1 护甲穿透。'],
+  [/Increases?\s+Armor\s+by\s+([^.]+?)\.?/i, '护甲提高 $1。'],
+  [/Increases?\s+Max Health\s+by\s+([^.]+?)\.?/i, '最大生命值提高 $1。'],
+  [/Increases?\s+Max Stamina\s+by\s+([^.]+?)\.?/i, '最大体力提高 $1。'],
+  [/Increases?\s+Max Focus\s+by\s+([^.]+?)\.?/i, '最大专注提高 $1。'],
+  [/Increases?\s+Poise Defense\s+by\s+([^.]+?)\.?/i, '韧性防御提高 $1。'],
+  [/Increases?\s+Critical(?: Strike| Hit)? Chance\s+by\s+([^.]+?)\.?/i, '暴击几率提高 $1。'],
+  [/Increases?\s+Critical(?: Strike| Hit)? Damage\s+by\s+([^.]+?)\.?/i, '暴击伤害提高 $1。'],
+  [/Increases?\s+Movement Speed\s+by\s+([^.]+?)\.?/i, '移动速度提高 $1。'],
+  [/Increases?\s+Attack Speed\s+by\s+([^.]+?)\.?/i, '攻击速度提高 $1。'],
+  [/Increases?\s+Healing(?: Received)?\s+by\s+([^.]+?)\.?/i, '治疗效果提高 $1。'],
+  [/Increases?\s+Equipment Load\s+by\s+([^.]+?)\.?/i, '装备负重上限提高 $1。'],
+  [/Reduces?\s+Stamina Cost\s+by\s+([^.]+?)\.?/i, '体力消耗降低 $1。'],
+  [/Reduces?\s+Focus Cost\s+by\s+([^.]+?)\.?/i, '专注消耗降低 $1。'],
+  [/Reduces?\s+Damage Taken\s+by\s+([^.]+?)\.?/i, '受到的伤害降低 $1。'],
+  [/Reduces?\s+Weight\s+by\s+([^.]+?)\.?/i, '装备重量降低 $1。'],
+  [/Parrying\s+restores?\s+([^.]+?)\s+Health\.?/i, '招架回复 $1 生命值。'],
+  [/Parrying\s+restores?\s+([^.]+?)\s+Stamina\.?/i, '招架回复 $1 体力。'],
+  [/Parrying\s+restores?\s+([^.]+?)\s+Focus\.?/i, '招架回复 $1 专注值。'],
+  [/Blocking\s+restores?\s+([^.]+?)\s+Health\.?/i, '格挡回复 $1 生命值。'],
+  [/Blocking\s+restores?\s+([^.]+?)\s+Stamina\.?/i, '格挡回复 $1 体力。'],
+  [/Blocking\s+restores?\s+([^.]+?)\s+Focus\.?/i, '格挡回复 $1 专注值。'],
+  [/Dodging\s+restores?\s+([^.]+?)\s+Stamina\.?/i, '闪避回复 $1 体力。'],
+  [/Dodging\s+restores?\s+([^.]+?)\s+Focus\.?/i, '闪避回复 $1 专注值。'],
+  [/Backstabs?\s+restore\s+([^.]+?)\s+(Health|Stamina|Focus)\.?/i, (_, v, r) => `背刺回复 ${v} ${r==='Health'?'生命值':(r==='Stamina'?'体力':'专注值')}。`],
+  [/Charged Attacks?\s+deal\s+([^.]+?)\s+(?:more|increased)\s+damage\.?/i, '蓄力攻击伤害提高 $1。'],
+  [/Rune Attacks?\s+deal\s+([^.]+?)\s+(?:more|increased)\s+damage\.?/i, '符文攻击伤害提高 $1。'],
+  [/Cannot be repaired\.?/i, '无法修复'],
+  [/Indestructible\.?/i, '坚不可摧']
+];
+
+const PTR_EN_TERM_GLOSSARY = [
+  [/\bRegainable Health\b/gi, '可恢复生命值'],
+  [/\bMax Health\b/gi, '最大生命值'],
+  [/\bMax Stamina\b/gi, '最大体力'],
+  [/\bMax Focus\b/gi, '最大专注'],
+  [/\bArmor Penetration\b/gi, '护甲穿透'],
+  [/\bDamage Resistance\b/gi, '伤害抗性'],
+  [/\bPhysical Damage\b/gi, '物理伤害'],
+  [/\bBleed Damage\b/gi, '流血伤害'],
+  [/\bFire Damage\b|\bHeat Damage\b/gi, '火焰伤害'],
+  [/\bCold Damage\b|\bIce Damage\b|\bFrost Damage\b/gi, '寒冷伤害'],
+  [/\bLightning Damage\b|\bElectric Damage\b/gi, '闪电伤害'],
+  [/\bPlague Damage\b/gi, '瘟疫伤害'],
+  [/\bElemental Damage\b/gi, '元素伤害'],
+  [/\bCritical Damage\b/gi, '暴击伤害'],
+  [/\bCritical Chance\b/gi, '暴击几率'],
+  [/\bPoise Defense\b/gi, '韧性防御'],
+  [/\bPoise Damage\b/gi, '削韧伤害'],
+  [/\bStagger Damage\b/gi, '硬直伤害'],
+  [/\bAttack Speed\b/gi, '攻击速度'],
+  [/\bMovement Speed\b/gi, '移动速度'],
+  [/\bEquipment Load\b|\bEquip Load\b/gi, '负重上限'],
+  [/\bCharged Attack(?:s)?\b/gi, '蓄力攻击'],
+  [/\bRune Attack(?:s)?\b/gi, '符文攻击'],
+  [/\bHeavy Attack(?:s)?\b/gi, '重击'],
+  [/\bLight Attack(?:s)?\b/gi, '轻击'],
+  [/\bParry(?:ing)?\b/gi, '招架'],
+  [/\bRiposte(?:s)?\b/gi, '反击'],
+  [/\bBackstab(?:s)?\b/gi, '背刺'],
+  [/\bDodge(?:s|ing)?\b/gi, '闪避'],
+  [/\bBlock(?:s|ing)?\b/gi, '格挡'],
+  [/\bConviction\b/gi, '信念'],
+  [/\bBarrier\b/gi, '护盾'],
+  [/\bBleeding\b/gi, '流血状态'],
+  [/\bBleed\b/gi, '流血'],
+  [/\bBurning\b|\bBurn\b/gi, '燃烧'],
+  [/\bFrozen\b|\bFrost\b/gi, '冻结'],
+  [/\bShocked\b/gi, '感电'],
+  [/\bInfected\b/gi, '染疫'],
+  [/\bStamina\b/gi, '体力'],
+  [/\bFocus\b/gi, '专注'],
+  [/\bHealth\b/gi, '生命值'],
+  [/\bArmor\b|\bArmour\b/gi, '护甲'],
+  [/\bPoise\b/gi, '韧性'],
+  [/\bSpells?\b/gi, '法术'],
+  [/\bEnemies\b/gi, '敌人'],
+  [/\bEnemy\b/gi, '敌人'],
+  [/\bWhile in combat\b/gi, '战斗中'],
+  [/\bOut of combat\b/gi, '脱离战斗后'],
+  [/\bevery second\b|\bper second\b/gi, '每秒'],
+  [/\bfor (\d+(?:\.\d+)?) seconds?\b/gi, '持续 $1 秒'],
+  [/\bincreased by\b/gi, '提高'],
+  [/\breduced by\b|\bdecreased by\b/gi, '降低'],
+  [/\brestores?\b/gi, '回复'],
+  [/\bgrants?\b/gi, '获得'],
+  [/\bheals?\b/gi, '治疗'],
+  [/\bBeing hit\b/gi, '受击时'],
+  [/\bOn Kill\b/gi, '击杀时'],
+  [/\bOn Hit\b/gi, '命中时'],
+  [/\bOn Crit\b/gi, '暴击时'],
+  [/\bdamage\b/gi, '伤害']
+];
+
+function translateUntranslatedText(text) {
+  if (!text) return '';
+  let s = String(text).trim();
+  if (!s) return '';
+  // Handle mixed Gain <Class>: <Trait> or Item name not set even if partial Chinese
+  if (/^Gain\s+[^:：]+[:：]/i.test(s)) {
+    return s.replace(/^Gain\s+([^:：]+)\s*[:：]\s*(.+)$/i, '获得职业特质【$1：$2】');
+  }
+  if (/^Item name not set in\s+/i.test(s)) {
+    return s.replace(/^Item name not set in\s+([^!.\s]+)!?$/i, (_, id) => RUNE_ID_ZH[id] ? `${RUNE_ID_ZH[id]} (${id})` : prettifyCamelCase(id));
+  }
+  // Strip [数值] before checking whether the string is already Chinese (otherwise "[数值]" tricks the detector!)
+  const probe = s.replace(/\[数值\]/g, '');
+  const zhCount = (probe.match(/[\u4e00-\u9fff]/g) || []).length;
+  const enWords = (probe.match(/[A-Za-z]{3,}/g) || []).length;
+  if (zhCount > 0 && enWords < 2) return s;
+  // Apply full-sentence rules first
+  for (const [re, rep] of PTR_EN_PHRASE_RULES) {
+    if (re.test(s)) {
+      s = s.replace(re, rep);
+      const p2 = s.replace(/\[数值\]/g, '');
+      if (/[\u4e00-\u9fff]/.test(p2) && (p2.match(/[A-Za-z]{3,}/g) || []).length === 0) return s.trim();
+    }
+  }
+  // Fallback glossary replacement for remaining English PTR sentences
+  let out = s;
+  for (const [re, rep] of PTR_EN_TERM_GLOSSARY) {
+    out = out.replace(re, rep);
+  }
+  return out.trim();
+}
 
 let buildsState = { inWorld: false, live: null, custom: [], presets: [], classTraits: {}, cerimCores: {} };
 let buildsTabFilter = 'all'; // 'all' | 'custom' | 'presets'
@@ -1093,6 +1413,8 @@ let cust = {
   fusionLinks: 1,
   gems: [0, 0, 0, 0],
   enchants: [],
+  weaponRunes: [],
+  keepClonedRunes: true,
   enchSearch: '',
   enchTab: 'pos'
 };
@@ -1379,7 +1701,7 @@ async function clearSummonedBossesNow(entity = '') {
   }
 }
 
-document.getElementById('btnRefresh').addEventListener('click', () => { loadAllData(true); fetchClassInsightState(); fetchBossListState(false); fetchBuildsState(false); });
+document.getElementById('btnRefresh').addEventListener('click', () => { loadAllData(true); fetchClassInsightState(); fetchBossListState(false); fetchBuildsState(false); if (activeCat === 'bag_modify') fetchInventoryState(false); });
 document.getElementById('searchInput').addEventListener('input', (e) => {
   searchTerm = e.target.value.trim().toLowerCase();
   renderLimit = 140;
@@ -1444,6 +1766,9 @@ async function loadAllData(notify) {
     for (const it of allItems) itemByGuid.set(String(it.guid), it);
     setModMap = catData.setModMap || {};
     allEnchants = modData.enchantments || [];
+    exaltBonus = (Array.isArray(modData.exaltBonus) && modData.exaltBonus.length >= 4) ? modData.exaltBonus : [0, 0.1, 0.2, 0.3];
+    gemFamiliesMap = modData.gemFamilies || {};
+    gemFusionsList = modData.gemFusions || [];
     enchantByGuid = new Map();
     for (const e of allEnchants) enchantByGuid.set(e.guid, e);
     gemsList = allItems.filter(it => it.cat === 'gem');
@@ -1454,8 +1779,10 @@ async function loadAllData(notify) {
     }
 
     renderSidebar();
+    const ae = document.activeElement;
+    const editingInspector = ae && ae.closest && ae.closest('#inspector');
     renderCenter();
-    if (selectedItem) renderInspector();
+    if (selectedItem && !editingInspector) renderInspector();
     if (notify) showToast(`已同步 ${allItems.length} 件器物与 ${allEnchants.length} 条铭文`);
   } catch {
     if (notify) showToast('同步失败：请确认游戏正在运行', true);
@@ -1486,9 +1813,11 @@ function renderSidebar() {
   for (const c of CATEGORIES) {
     const bossCnt = (bossListState.npcs || []).filter(x => x.isBoss).length;
     const bdCnt = (buildsState.custom ? buildsState.custom.length : 0) + (buildsState.presets ? buildsState.presets.length : 0);
+    const invCnt = (inventoryState.equipped ? inventoryState.equipped.length : 0) + (inventoryState.bag ? inventoryState.bag.length : 0);
     const badgeVal = c.key === 'class_insight' ? '24'
       : (c.key === 'boss_summon' ? bossCnt
-      : (c.key === 'build_loadouts' ? bdCnt : (counts[c.key] || 0)));
+      : (c.key === 'build_loadouts' ? bdCnt
+      : (c.key === 'bag_modify' ? invCnt : (counts[c.key] || 0))));
     html += `<button class="cat-btn ${activeCat === c.key ? 'active' : ''}" data-cat="${c.key}">
       <span class="cat-left">${CAT_SVGS[c.key] || ''}<span>${c.label}</span></span>
       <span class="cat-cnt">${badgeVal}</span>
@@ -1505,6 +1834,7 @@ function renderSidebar() {
       activeCat = b.dataset.cat; renderLimit = 140;
       if (activeCat === 'boss_summon') fetchBossListState(false);
       if (activeCat === 'build_loadouts') fetchBuildsState(false);
+      if (activeCat === 'bag_modify') fetchInventoryState(false);
       if (activeCat === 'class_insight') fetchPlayerProfileState(false);
       renderSidebar(); renderCenter();
     });
@@ -1675,7 +2005,7 @@ function matchesSearch(it) {
 }
 
 function getFilteredItems() {
-  return allItems.filter(it => {
+  const res = allItems.filter(it => {
     if (!isVisibleItem(it)) return false;
     if (activeCat !== 'all' && it.cat !== activeCat) return false;
 
@@ -1710,6 +2040,16 @@ function getFilteredItems() {
 
     return matchesSearch(it);
   });
+  if (activeCat === 'gem') {
+    res.sort((a, b) => {
+      const fa = getGemFamilyInfo(a.gemFam);
+      const fb = getGemFamilyInfo(b.gemFam);
+      if (fa.order !== fb.order) return fa.order - fb.order;
+      if ((a.dropLvl || 0) !== (b.dropLvl || 0)) return (a.dropLvl || 0) - (b.dropLvl || 0);
+      return getDisplayItemName(a).localeCompare(getDisplayItemName(b), 'zh-CN');
+    });
+  }
+  return res;
 }
 
 async function fetchPlayerProfileState(notify = false) {
@@ -2335,20 +2675,21 @@ const RARITY_NAMES = { 0: '普通·白', 1: '魔法·蓝', 2: '染疫·紫', 3: 
 
 function resolveItemName(guid) {
   const it = itemByGuid.get(String(guid));
-  return it ? it.name : ('物品 ' + guid);
+  return it ? getDisplayItemName(it) : ('物品 ' + guid);
 }
-function resolveEnchText(guid) {
+function resolveEnchText(guid, opts = null) {
   const e = enchantByGuid.get(String(guid));
-  return e ? getEnchantLabel(e) : ('铭文 ' + guid);
+  if (!e) return '铭文 ' + guid;
+  return opts ? getEnchantConcreteLabel(e, opts) : getEnchantLabel(e);
 }
 const TRAIT_CAT_LABELS = { 1: '进攻', 2: '防御', 3: '升华', 4: '辅助' };
 function resolveTraitInfo(guid) {
   const t = buildsState.classTraits && buildsState.classTraits[String(guid)];
-  return t ? { name: cleanText(t.name) || ('特质 ' + guid), desc: cleanText(t.desc), cat: t.cat || 0 } : { name: '特质 ' + guid, desc: '', cat: 0 };
+  return t ? { name: translateUntranslatedText(cleanText(t.name)) || ('特质 ' + guid), desc: translateUntranslatedText(cleanText(t.desc)), cat: t.cat || 0 } : { name: '特质 ' + guid, desc: '', cat: 0 };
 }
 function resolveCoreInfo(guid) {
   const c = buildsState.cerimCores && buildsState.cerimCores[String(guid)];
-  return c ? { name: cleanText(c.name) || ('核心 ' + guid), desc: cleanText(c.desc), cost: c.cost || 1 } : { name: '塞利姆核心 ' + guid, desc: '', cost: 1 };
+  return c ? { name: translateUntranslatedText(cleanText(c.name)) || ('核心 ' + guid), desc: translateUntranslatedText(cleanText(c.desc)), cost: c.cost || 1 } : { name: '塞利姆核心 ' + guid, desc: '', cost: 1 };
 }
 
 function getSelectedBuildObject() {
@@ -2541,18 +2882,27 @@ function renderBuildInspector(b, kind) {
   if (eqList.length === 0) {
     html += `<div style="font-size:12px;color:var(--stone);padding:8px 0">当前未穿戴任何装备</div>`;
   } else {
-    for (const eq of eqList) {
+    for (let eqIdx = 0; eqIdx < eqList.length; eqIdx++) {
+      const eq = eqList[eqIdx];
       const catIt = itemByGuid.get(String(eq.guid));
       const rar = catIt && catIt.uniq ? 3 : (eq.rarity || 0);
       const slotLbl = EQUIP_SLOT_LABELS[eq.slot] || ('槽位 ' + eq.slot);
-      const traitTxt = (eq.traitGuid && String(eq.traitGuid) !== '0') ? resolveEnchText(eq.traitGuid) : '';
+      const is2h = Boolean(catIt && catIt.hand === 2);
+      const traitTxt = (eq.traitGuid && String(eq.traitGuid) !== '0') ? resolveEnchText(eq.traitGuid, { itemLevel: eq.level, quality: 100, exalt: 0, isTwoHanded: is2h }) : '';
       const validGems = (eq.gems || []).filter(g => g && String(g) !== '0');
       const wRunes = (eq.weaponRunes || []).filter(g => g && String(g) !== '0');
       const enchs = eq.enchantments || [];
+      const f1 = (eq.fusionLinks >= 1 && eq.gems && eq.gems.length >= 2) ? lookupGemFusionInfo(eq.gems[0], eq.gems[1]) : null;
+      const f2 = (eq.fusionLinks >= 2 && eq.gems && eq.gems.length >= 4) ? lookupGemFusionInfo(eq.gems[2], eq.gems[3]) : null;
+      const f1Text = (f1 && f1.state === 'active') ? f1.text : (eq.fusionDesc ? translateUntranslatedText(cleanText(eq.fusionDesc)) : '');
+      const f2Text = (f2 && f2.state === 'active') ? f2.text : (eq.fusionDesc2 ? translateUntranslatedText(cleanText(eq.fusionDesc2)) : '');
       html += `<div class="slot-box" style="padding:7px 9px">
         <div class="slot-head" style="margin-bottom:3px">
           <span style="font-weight:700" class="r${rar}">[${slotLbl}] ${escapeHtml(resolveItemName(eq.guid))}</span>
-          <span style="font-size:11px;color:var(--brass-hi)">${eq.level > 0 ? 'Lv.' + eq.level : ''} · ${RARITY_NAMES[rar] || ''}</span>
+          <div class="row" style="gap:5px">
+            <span style="font-size:11px;color:var(--brass-hi)">${eq.level > 0 ? 'Lv.' + eq.level : ''} · ${RARITY_NAMES[rar] || ''}</span>
+            ${catIt ? `<button class="chip-btn" data-bdclone="${eqIdx}" style="padding:1px 7px;font-size:10.5px" title="复制该装备全部属性到右侧改装并生成到背包（不影响原装备）">🔧 克隆改装</button>` : ''}
+          </div>
         </div>`;
       if (traitTxt) {
         html += `<div style="font-size:11px;color:#8cc8e8;margin-bottom:2px">◈ 特质：${escapeHtml(traitTxt)}</div>`;
@@ -2560,8 +2910,11 @@ function renderBuildInspector(b, kind) {
       if (eq.gemSlotCount > 0 || validGems.length > 0) {
         const gNames = validGems.map(g => resolveItemName(g)).join(' + ');
         html += `<div style="font-size:11px;color:#9ce4f7;margin-bottom:2px">✦ 宝石 (${validGems.length}/${eq.gemSlotCount || validGems.length}${eq.fusionLinks > 0 ? ` · ${eq.fusionLinks}组融合` : ''})：${escapeHtml(gNames || '空槽')}</div>`;
-        if (eq.fusionDesc) {
-          html += `<div style="font-size:11px;color:#e6c97a;margin-bottom:2px;padding-left:10px">↳ 融合效果：${escapeHtml(cleanText(eq.fusionDesc))}</div>`;
+        if (f1Text) {
+          html += `<div style="font-size:11px;color:#e6c97a;margin-bottom:2px;padding-left:10px">↳ 融合效果${f2Text ? ' (槽1+2)' : ''}：${escapeHtml(f1Text)}</div>`;
+        }
+        if (f2Text) {
+          html += `<div style="font-size:11px;color:#e6c97a;margin-bottom:2px;padding-left:10px">↳ 融合效果 (槽3+4)：${escapeHtml(f2Text)}</div>`;
         }
       }
       if (enchs.length > 0) {
@@ -2569,8 +2922,10 @@ function renderBuildInspector(b, kind) {
         for (const en of enchs) {
           const eObj = enchantByGuid.get(String(en.guid));
           const isCurse = eObj && eObj.type === 2;
+          const qSafe = Math.max(0, Math.min(100, Number(en.quality) ?? 100));
           const stars = en.exalt > 0 ? (' ' + '★'.repeat(Math.min(3, en.exalt))) : '';
-          html += `<div style="font-size:11px;color:${isCurse ? '#e08b80' : '#d8ccb4'}">• ${escapeHtml(resolveEnchText(en.guid))} <span style="color:var(--brass-hi)">(${en.quality}%${stars})</span></div>`;
+          const concreteTxt = resolveEnchText(en.guid, { itemLevel: eq.level || 1, quality: qSafe, exalt: en.exalt || 0, isTwoHanded: is2h });
+          html += `<div style="font-size:11px;color:${isCurse ? '#e08b80' : '#d8ccb4'}">• ${escapeHtml(concreteTxt)} <span style="color:var(--brass-hi)">(${qSafe}%${stars})</span></div>`;
         }
         html += `</div>`;
       }
@@ -2638,6 +2993,17 @@ function renderBuildInspector(b, kind) {
   });
   const btnEdit = document.getElementById('btnInsEditBd');
   if (btnEdit) btnEdit.addEventListener('click', () => openBdEditModal(b));
+  ins.querySelectorAll('[data-bdclone]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.bdclone);
+      const eq = eqList[idx];
+      if (!eq) return;
+      const slotLbl = EQUIP_SLOT_LABELS[eq.slot] || ('槽位 ' + eq.slot);
+      const srcPrefix = isLive ? `当前穿戴 · ${slotLbl}` : `BD「${b.name}」· ${slotLbl}`;
+      loadGearForCloneModify(eq, { location: isLive ? 'equipped' : 'bd', slot: eq.slot, sourceLabel: srcPrefix, itemRef: eq.itemRef || '' });
+    });
+  });
 }
 
 function renderBuildsPanel(box) {
@@ -2811,10 +3177,234 @@ function renderBuildsPanel(box) {
   });
 }
 
+async function fetchInventoryState(notify = false) {
+  inventoryState.loading = true;
+  try {
+    const r = await fetch(API + '/api/inventory');
+    const d = await r.json();
+    if (d && d.ok) {
+      inventoryState = { inWorld: Boolean(d.inWorld), equipped: d.equipped || [], bag: d.bag || [], loading: false };
+      renderSidebar();
+      if (activeCat === 'bag_modify') renderCenter();
+      if (notify) showToast(`已同步穿戴 ${inventoryState.equipped.length} 件 / 背包 ${inventoryState.bag.length} 件可改装装备`);
+    } else {
+      inventoryState = { inWorld: false, equipped: [], bag: [], loading: false };
+      renderSidebar();
+      if (activeCat === 'bag_modify') renderCenter();
+      if (notify) showToast((d && d.message) || '请先进入游戏世界后再刷新背包', true);
+    }
+  } catch {
+    inventoryState.loading = false;
+    if (notify) showToast('读取穿戴与背包装备失败：请确认游戏正在运行', true);
+  }
+}
+
+function loadGearForCloneModify(eqSpec, sourceMeta = {}) {
+  const it = itemByGuid.get(String(eqSpec.guid));
+  if (!it) {
+    showToast('未在典籍中找到该装备模板，请先等待典籍同步完成', true);
+    return;
+  }
+  selectedItem = it;
+  const initRar = it.uniq ? it.uniqRar : Math.max(0, Math.min(2, Number(eqSpec.rarity) || 0));
+  const initLvl = eqSpec.level > 0 ? Math.min(it.maxUpg || 30, eqSpec.level) : (it.maxUpg > 0 ? 1 : 0);
+  const rawGems = eqSpec.gems || [];
+  const gemsArr = [0, 1, 2, 3].map(i => (rawGems[i] && String(rawGems[i]) !== '0') ? String(rawGems[i]) : 0);
+  const nonZeroMaxSlot = gemsArr.reduce((mx, g, idx) => g ? (idx + 1) : mx, 0);
+  const slots = Math.max(nonZeroMaxSlot, Math.min(4, Number(eqSpec.gemSlotCount) || 0));
+  const links = it.uniq
+    ? (slots >= 2 ? 1 : 0)
+    : Math.max(0, Math.min(Math.floor(slots / 2), Number(eqSpec.fusionLinks) || 0));
+  const enchList = (eqSpec.enchantments || []).map(en => {
+    const gStr = String(en.guid);
+    const eObj = enchantByGuid.get(gStr);
+    const caps = getEnchantCapabilities(eObj);
+    return {
+      guid: gStr,
+      quality: Math.max(0, Math.min(100, Number(en.quality) ?? 100)),
+      exalt: caps.canExalt ? Math.max(0, Math.min(3, Number(en.exalt) || 0)) : 0,
+      type: eObj ? eObj.type : 0,
+      grp: eObj ? eObj.grp : 0
+    };
+  });
+  const wRunes = (eqSpec.weaponRunes || []).map(g => String(g || '0'));
+  const hasRunes = wRunes.some(g => g && g !== '0');
+
+  cust = {
+    count: 1,
+    rarity: initRar,
+    upgradeLevel: initLvl,
+    traitGuid: (eqSpec.traitGuid && String(eqSpec.traitGuid) !== '0') ? String(eqSpec.traitGuid) : 0,
+    gemSlotCount: slots,
+    fusionLinks: links,
+    gems: gemsArr,
+    enchants: enchList,
+    weaponRunes: hasRunes ? wRunes : [],
+    keepClonedRunes: hasRunes,
+    enchSearch: '',
+    enchTab: 'pos'
+  };
+  selectedCloneSource = {
+    itemRef: String(sourceMeta.itemRef || eqSpec.itemRef || ''),
+    location: sourceMeta.location || eqSpec.location || 'bag',
+    slot: eqSpec.slot,
+    sourceLabel: sourceMeta.sourceLabel || (eqSpec.location === 'equipped'
+      ? `身上穿戴 · ${EQUIP_SLOT_LABELS[eqSpec.slot] || '装备槽'}`
+      : '背包内装备'),
+    origName: getDisplayItemName(it)
+  };
+  liveStats = [];
+  liveInherent = getItemInherentList(it);
+  if (activeCat === 'bag_modify') renderCenter();
+  renderInspector();
+  if (it.equip) fetchItemStats(it.guid, cust.upgradeLevel);
+  showToast(`已复制「${getDisplayItemName(it)}」到右侧改装（不影响原装备）`);
+}
+
+function renderBagModifyPanel(box) {
+  const host = document.getElementById('subPanelHost');
+  const eqArr = inventoryState.equipped || [];
+  const bagArr = inventoryState.bag || [];
+  const combined = [
+    ...eqArr.map(x => ({ ...x, _loc: 'equipped' })),
+    ...bagArr.map(x => ({ ...x, _loc: 'bag' }))
+  ];
+
+  const filtered = combined.filter(g => {
+    if (invLocFilter === 'equipped' && g._loc !== 'equipped') return false;
+    if (invLocFilter === 'bag' && g._loc !== 'bag') return false;
+    const catIt = itemByGuid.get(String(g.guid));
+    if (invCatFilter !== 'all') {
+      if (!catIt || catIt.cat !== invCatFilter) return false;
+    }
+    if (searchTerm) {
+      const nm = resolveItemName(g.guid);
+      const enNm = catIt && catIt.enName ? catIt.enName : '';
+      const slotLbl = g._loc === 'equipped' ? (EQUIP_SLOT_LABELS[g.slot] || '') : '背包';
+      const enchStr = (g.enchantments || []).map(en => resolveEnchText(en.guid)).join(' ');
+      const gemStr = (g.gems || []).filter(x => x && String(x) !== '0').map(x => resolveItemName(x)).join(' ');
+      const hay = `${nm} ${enNm} ${slotLbl} ${enchStr} ${gemStr}`.toLowerCase();
+      if (!hay.includes(searchTerm)) return false;
+    }
+    return true;
+  });
+
+  host.innerHTML = `<div class="sub-panel" style="gap:7px">
+    <div class="sub-panel-top">
+      <div class="pill-row">
+        <button class="pill ${invLocFilter === 'all' ? 'active' : ''}" data-invloc="all">全部装备 (${combined.length})</button>
+        <button class="pill ${invLocFilter === 'equipped' ? 'active' : ''}" data-invloc="equipped">🛡 身上穿戴 (${eqArr.length})</button>
+        <button class="pill ${invLocFilter === 'bag' ? 'active' : ''}" data-invloc="bag">🎒 背包内装备 (${bagArr.length})</button>
+      </div>
+      <div class="row" style="gap:5px">
+        ${[['all','全部部位'],['weapon','武器'],['armor','防具'],['ring','戒指']].map(([k, lbl]) =>
+          `<button class="chip-btn ${invCatFilter === k ? 'active' : ''}" data-invcat="${k}">${lbl}</button>`
+        ).join('')}
+        <button class="chip-btn" id="btnRefreshInv">🔄 刷新背包</button>
+      </div>
+    </div>
+    <div style="font-size:11.5px;color:var(--ivory-dim);line-height:1.5">
+      ✦ 点击任意穿戴或背包装备即可<b style="color:#9ad8ff">完整复制属性</b>（等级、品质、特质、宝石融合、附魔词条、武器符文）到右侧改装；确认后将在背包生成<b style="color:var(--brass-hi)">全新成品</b>，<b style="color:#9ce6be">绝不影响原装备</b>。
+    </div>
+  </div>`;
+
+  host.querySelectorAll('[data-invloc]').forEach(b => b.addEventListener('click', () => { invLocFilter = b.dataset.invloc; renderCenter(); }));
+  host.querySelectorAll('[data-invcat]').forEach(b => b.addEventListener('click', () => { invCatFilter = b.dataset.invcat; renderCenter(); }));
+  document.getElementById('btnRefreshInv').addEventListener('click', () => fetchInventoryState(true));
+
+  document.getElementById('resultCount').textContent = `${filtered.length} 件装备`;
+  box.className = 'item-list';
+
+  if (!inventoryState.inWorld && combined.length === 0) {
+    box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--stone);padding:52px;font-family:var(--font-serif);line-height:1.9">
+      请先进入游戏世界，然后点击右上角「🔄 刷新背包」<br>系统将自动读取角色身上穿戴与背包内的全部武器、防具与戒指 🎒
+    </div>`;
+    return;
+  }
+  if (filtered.length === 0) {
+    box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--stone);padding:44px;font-family:var(--font-serif)">当前筛选条件下没有可改装的装备（可切换筛选或点击「🔄 刷新背包」）</div>`;
+    return;
+  }
+
+  let html = '';
+  for (let i = 0; i < filtered.length; i++) {
+    const g = filtered[i];
+    const catIt = itemByGuid.get(String(g.guid));
+    const rar = catIt && catIt.uniq ? 3 : (g.rarity || 0);
+    const is2h = Boolean(catIt && catIt.hand === 2);
+    const locBadge = g._loc === 'equipped'
+      ? `<span class="loc-badge-eq">穿戴 · ${escapeHtml(EQUIP_SLOT_LABELS[g.slot] || ('槽' + g.slot))}</span>`
+      : `<span class="loc-badge-bag">🎒 背包</span>`;
+    const isSel = selectedCloneSource && selectedCloneSource.itemRef && String(selectedCloneSource.itemRef) === String(g.itemRef);
+    const traitTxt = (g.traitGuid && String(g.traitGuid) !== '0')
+      ? resolveEnchText(g.traitGuid, { itemLevel: g.level || 1, quality: 100, exalt: 0, isTwoHanded: is2h })
+      : '';
+    const validGems = (g.gems || []).filter(x => x && String(x) !== '0');
+    const f1 = (g.fusionLinks >= 1 && g.gems && g.gems.length >= 2) ? lookupGemFusionInfo(g.gems[0], g.gems[1]) : null;
+    const f1Text = (f1 && f1.state === 'active') ? f1.text : (g.fusionDesc ? translateUntranslatedText(cleanText(g.fusionDesc)) : '');
+    const enchs = g.enchantments || [];
+    const wRunes = (g.weaponRunes || []).filter(x => x && String(x) !== '0');
+
+    html += `<div class="inv-gear-card rar-${rar}${isSel ? ' selected' : ''}" data-invidx="${i}">
+      <div class="ic-top">
+        <div class="ic-name r${rar}">${escapeHtml(resolveItemName(g.guid))}</div>
+        ${locBadge}
+      </div>
+      <div class="ic-sub" style="display:flex;justify-content:space-between;gap:6px">
+        <span>${g.level > 0 ? 'Lv.' + g.level : 'Lv.1'} · ${RARITY_NAMES[rar] || ''}</span>
+        <span>${catIt ? escapeHtml(WEAPON_CLASS_LABELS[catIt.wcls] || ARMOR_SLOT_NAME[catIt.armor] || SECONDARY_LABELS[catIt.filter] || '') : ''}</span>
+      </div>
+      ${traitTxt ? `<div style="font-size:11px;color:#8cc8e8">◈ ${escapeHtml(traitTxt)}</div>` : ''}
+      ${(g.gemSlotCount > 0 || validGems.length > 0) ? `<div style="font-size:11px;color:#9ce4f7">✦ 宝石 (${validGems.length}/${g.gemSlotCount || validGems.length}): ${escapeHtml(validGems.map(x => resolveItemName(x)).join(' + ') || '空槽')}</div>` : ''}
+      ${f1Text ? `<div style="font-size:10.5px;color:#e6c97a;padding-left:6px">↳ 融合：${escapeHtml(f1Text)}</div>` : ''}
+      ${enchs.length > 0 ? `<div style="display:flex;flex-direction:column;gap:1.5px;margin-top:2px">
+        ${enchs.map(en => {
+          const eObj = enchantByGuid.get(String(en.guid));
+          const isCurse = eObj && eObj.type === 2;
+          const qSafe = Math.max(0, Math.min(100, Number(en.quality) ?? 100));
+          const stars = en.exalt > 0 ? (' ' + '★'.repeat(Math.min(3, en.exalt))) : '';
+          const txt = resolveEnchText(en.guid, { itemLevel: g.level || 1, quality: qSafe, exalt: en.exalt || 0, isTwoHanded: is2h });
+          return `<div style="font-size:10.5px;color:${isCurse ? '#e08b80' : '#d8ccb4'};line-height:1.35">• ${escapeHtml(txt)} <span style="color:var(--brass-hi)">(${qSafe}%${stars})</span></div>`;
+        }).join('')}
+      </div>` : ''}
+      ${wRunes.length > 0 ? `<div style="font-size:10.5px;color:#c9b4f0;margin-top:2px">⚡ 符文：${escapeHtml(wRunes.map(x => resolveItemName(x)).join(' / '))}</div>` : ''}
+      <div class="row" style="margin-top:4px;justify-content:flex-end">
+        <button class="chip-btn active" data-invclone="${i}" style="padding:3px 10px;font-size:11px">🔧 复制到右侧改装</button>
+      </div>
+    </div>`;
+  }
+  box.innerHTML = html;
+
+  const pickGear = (idx) => {
+    const g = filtered[idx];
+    if (!g) return;
+    const srcLbl = g._loc === 'equipped'
+      ? `身上穿戴 · ${EQUIP_SLOT_LABELS[g.slot] || ('槽位 ' + g.slot)}`
+      : '背包内装备';
+    loadGearForCloneModify(g, { location: g._loc, slot: g.slot, itemRef: g.itemRef, sourceLabel: srcLbl });
+  };
+  box.querySelectorAll('[data-invidx]').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      pickGear(Number(card.dataset.invidx));
+    });
+  });
+  box.querySelectorAll('[data-invclone]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pickGear(Number(btn.dataset.invclone));
+    });
+  });
+}
+
 function renderCenter() {
   const box = document.getElementById('itemList');
   if (activeCat === 'build_loadouts') {
     renderBuildsPanel(box);
+    return;
+  }
+  if (activeCat === 'bag_modify') {
+    renderBagModifyPanel(box);
     return;
   }
   if (activeCat === 'boss_summon') {
@@ -2953,14 +3543,24 @@ function renderFlatGrid(list, box, bannerText = '') {
     const ci = CLASS_INFO.get(it.ccls);
     const finley = isFinleyKeepsake(it);
     const matMeta = ARMOR_MAT_META[it.armorMat];
-    const subTag = finley ? '芬利信物' : (it.uniq ? '传奇' : (matMeta ? (matMeta.label + (ARMOR_SLOT_NAME[it.armor] ? '·' + ARMOR_SLOT_NAME[it.armor] : '')) : (ci ? ci.className : (WEAPON_CLASS_LABELS[it.wcls] || SECONDARY_LABELS[it.filter] || it.cat))));
+    const dispName = getDisplayItemName(it);
+    const famBadge = (it.cat === 'gem') ? getGemFamilyInfo(it.gemFam).name : '';
+    const subTag = finley ? '芬利信物' : (it.uniq ? '传奇' : (famBadge ? famBadge : (matMeta ? (matMeta.label + (ARMOR_SLOT_NAME[it.armor] ? '·' + ARMOR_SLOT_NAME[it.armor] : '')) : (ci ? ci.className : (WEAPON_CLASS_LABELS[it.wcls] || SECONDARY_LABELS[it.filter] || it.cat)))));
     const inhs = getItemInherentList(it);
     const uLabels = (it.uEnch || []).map(eg => { const e = enchantByGuid.get(eg); return e ? getEnchantLabel(e) : ''; }).filter(Boolean);
-    const descPreview = uLabels.length > 0 ? uLabels.join('；') : (cleanText(it.desc) || cleanText(it.flavour) || (it.maxUpg > 0 ? `最高可锻造至 Lv.${it.maxUpg}` : it.id));
-    const enSub = (it.enName && it.enName !== it.name) ? (it.enName + ' · ') : '';
+    let gemPreview = '';
+    if (it.cat === 'gem' && it.gemSlots) {
+      const entries = Object.entries(it.gemSlots).slice(0, 2);
+      gemPreview = entries.map(([st, eg]) => {
+        const eff = getGemSlotEffectText(it, st, eg);
+        return `${(SECONDARY_LABELS[st] || ('部位' + st)).replace(' 护甲', '')}: ${eff}`;
+      }).join(' ｜ ');
+    }
+    const descPreview = uLabels.length > 0 ? uLabels.join('；') : (gemPreview || translateUntranslatedText(cleanText(it.desc)) || cleanText(it.flavour) || (it.maxUpg > 0 ? `最高可锻造至 Lv.${it.maxUpg}` : it.id));
+    const enSub = (it.enName && it.enName !== dispName) ? (it.enName + ' · ') : '';
     html += `<div class="item-card${it.uniq ? ' uniq' : ''}${sel}" data-guid="${it.guid}">
       <div class="ic-top">
-        <div class="ic-name">${escapeHtml(it.name)}</div>
+        <div class="ic-name">${escapeHtml(dispName)}</div>
         <span class="ic-tag${it.uniq ? ' uniq' : ''}">${escapeHtml(subTag)}</span>
       </div>
       <div class="ic-sub">${WEAPON_CLASS_LABELS[it.wcls] ? WEAPON_CLASS_LABELS[it.wcls] + ' · ' : ''}${it.maxUpg > 0 ? '上限 Lv.' + it.maxUpg + ' · ' : ''}${escapeHtml(enSub + it.id)}</div>
@@ -2989,6 +3589,7 @@ function isCustomizableEquip(it) {
 
 function selectItem(it) {
   selectedItem = it;
+  selectedCloneSource = null;
   const initRarity = it.uniq ? it.uniqRar : 0;
   const initSlots = it.uniq ? 2 : (initRarity === 0 ? 4 : 0);
   const initLinks = it.uniq ? 1 : (initRarity === 0 ? 2 : 0);
@@ -3001,6 +3602,8 @@ function selectItem(it) {
     fusionLinks: initLinks,
     gems: [0, 0, 0, 0],
     enchants: [],
+    weaponRunes: [],
+    keepClonedRunes: false,
     enchSearch: '',
     enchTab: 'pos'
   };
@@ -3064,6 +3667,77 @@ function renderStatsBox() {
   el.innerHTML = html || '<div style="font-size:11.5px;color:var(--stone)">无基础战斗属性</div>';
 }
 
+function getEnchantCapabilities(e) {
+  if (!e) return { canQuality: false, canExalt: false, isCurse: false };
+  const isCurse = Number(e.type) === 2;
+  const canQuality = (typeof e.canQ === 'boolean')
+    ? e.canQ
+    : (Boolean(e.descL10 && e.descL10 !== e.descL0) ||
+       Boolean(e.vmin !== undefined && e.vmax !== undefined && Math.abs(Number(e.vmax) - Number(e.vmin)) > 1e-4));
+  const canExalt = isCurse
+    ? false
+    : ((typeof e.canEx === 'boolean') ? e.canEx : Boolean(e.descL10E3));
+  return { canQuality, canExalt, isCurse };
+}
+
+function computeLegalEnchantLevel(itemLevel, qualityPct) {
+  const il = Number(itemLevel) || 1;
+  const q = Math.max(0, Math.min(100, Number(qualityPct) ?? 100));
+  const minLvl = il <= 4 ? 0 : (il >= 30 ? 5 : (il - 4) * 5 / 26);
+  const maxLvl = il <= 4 ? 3 : (il >= 35 ? 10 : 3 + (il - 4) * 7 / 31);
+  return Math.max(0, Math.min(10, Math.round(minLvl + (maxLvl - minLvl) * (q / 100))));
+}
+
+function interpolateResolvedText(s0, s5, s10, s10e3, eLvl, exaltStacks, is2hDouble) {
+  const base = s0 || s10 || '';
+  if (!base) return '';
+  const numRe = /-?\d+(?:\.\d+)?/g;
+  const m0 = [...base.matchAll(numRe)];
+  if (m0.length === 0) return base;
+  const m5 = s5 ? [...s5.matchAll(numRe)] : null;
+  const m10 = s10 ? [...s10.matchAll(numRe)] : null;
+  const mEx = s10e3 ? [...s10e3.matchAll(numRe)] : null;
+  const ex = Math.max(0, Math.min(3, Number(exaltStacks) || 0));
+  const ex3Bonus = (exaltBonus && exaltBonus[3]) ? exaltBonus[3] : 0;
+  const exCurBonus = (exaltBonus && exaltBonus[ex]) ? exaltBonus[ex] : 0;
+  const t = Math.max(0, Math.min(10, Number(eLvl) || 0));
+
+  let out = '';
+  let lastIdx = 0;
+  for (let i = 0; i < m0.length; i++) {
+    const tok = m0[i];
+    out += base.slice(lastIdx, tok.index);
+    lastIdx = tok.index + tok[0].length;
+    const v0 = parseFloat(tok[0]);
+    const v10 = (m10 && m10[i]) ? parseFloat(m10[i][0]) : v0;
+    const v5 = (m5 && m5[i]) ? parseFloat(m5[i][0]) : (v0 + v10) / 2;
+    let val = (t <= 5) ? (v0 + (v5 - v0) * (t / 5)) : (v5 + (v10 - v5) * ((t - 5) / 5));
+
+    const vEx = (mEx && mEx[i]) ? parseFloat(mEx[i][0]) : v10;
+    const scalesWithExalt = Math.abs(vEx - v10) > 1e-4;
+    if (ex > 0 && scalesWithExalt) {
+      const exRatio = ex3Bonus > 1e-6 ? (exCurBonus / ex3Bonus) : (ex / 3);
+      if (Math.abs(v10) > 1e-6) {
+        val *= (1 + ((vEx / v10) - 1) * exRatio);
+      } else {
+        val += (vEx - v10) * exRatio;
+      }
+    } else if (ex > 0 && !s10e3 && ex3Bonus <= 1e-6 && exCurBonus > 0 && Math.abs(v10 - v0) > 1e-4) {
+      val *= (1 + exCurBonus);
+    }
+    if (is2hDouble && (scalesWithExalt || Math.abs(v10 - v0) > 1e-4)) {
+      val *= 2;
+    }
+    const hasDec = tok[0].includes('.') || (m10 && m10[i] && m10[i][0].includes('.'));
+    const formatted = hasDec
+      ? String(Math.round(val * 10) / 10).replace(/\.0$/, '')
+      : String(Math.round(val));
+    out += formatted;
+  }
+  out += base.slice(lastIdx);
+  return out;
+}
+
 function formatRangeText(e) {
   if (e.vmin === undefined || e.vmax === undefined) return '[数值]';
   const a = Math.abs(Number(e.vmin)), b = Math.abs(Number(e.vmax));
@@ -3076,6 +3750,11 @@ function formatRangeText(e) {
 }
 
 function getEnchantLabel(e) {
+  if (!e) return '';
+  const resolved = e.descRange || e.descL10 || e.descL0 || '';
+  if (resolved) {
+    return translateUntranslatedText(cleanText(resolved));
+  }
   let raw = e.desc || e.name || '';
   if (raw) {
     const rng = formatRangeText(e);
@@ -3088,9 +3767,137 @@ function getEnchantLabel(e) {
       .replace(/\s+\n/g, '\n')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
-    if (raw) return raw;
+    if (raw) return translateUntranslatedText(raw);
   }
-  return e.id;
+  return translateUntranslatedText(e.id || '');
+}
+
+function getEnchantConcreteLabel(e, opts = {}) {
+  if (!e) return '';
+  const caps = getEnchantCapabilities(e);
+  const itemLevel = Number(opts.itemLevel) || 1;
+  const quality = Math.max(0, Math.min(100, Number(opts.quality) ?? 100));
+  const exalt = caps.canExalt ? Math.max(0, Math.min(3, Number(opts.exalt) || 0)) : 0;
+  const is2h = Boolean(opts.isTwoHanded && e.dbl2h);
+  const eLvl = (opts.explicitLevel !== undefined && opts.explicitLevel !== null)
+    ? Number(opts.explicitLevel)
+    : computeLegalEnchantLevel(itemLevel, quality);
+
+  if (e.descL0 || e.descL10) {
+    const interp = interpolateResolvedText(e.descL0, e.descL5, e.descL10 || e.descL0, caps.canExalt ? e.descL10E3 : null, eLvl, exalt, is2h);
+    if (interp) return translateUntranslatedText(cleanText(interp));
+  }
+  if (e.vmin !== undefined && e.vmax !== undefined) {
+    const a = Math.abs(Number(e.vmin)), b = Math.abs(Number(e.vmax));
+    if (a > 1e-6 || b > 1e-6) {
+      const isPct = (e.mt === 1) || (Math.max(a, b) > 0 && Math.max(a, b) < 2.0);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      let v = lo + (hi - lo) * (eLvl / 10);
+      const exCur = (exaltBonus && exaltBonus[exalt]) ? exaltBonus[exalt] : 0;
+      if (caps.canExalt && exCur > 0) v *= (1 + exCur);
+      if (is2h) v *= 2;
+      const valStr = isPct ? (Math.round(v * 1000) / 10 + '%') : String(Math.round(v * 10) / 10);
+      let raw = (e.desc || e.name || '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\[Stat[^\]]*\]/gi, '')
+        .replace(/\[!?\/?s[^\]]*\]/gi, '')
+        .replace(/\{0\}/g, valStr)
+        .replace(/\s+\n/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+      if (raw) return translateUntranslatedText(raw);
+    }
+  }
+  return getEnchantLabel(e);
+}
+
+function getEnchantConcreteHtml(e, opts = {}) {
+  const curTxt = getEnchantConcreteLabel(e, opts);
+  const caps = getEnchantCapabilities(e);
+  if (!e || (!caps.canQuality && !caps.canExalt)) return escapeHtml(curTxt);
+  const minTxt = getEnchantConcreteLabel(e, { ...opts, explicitLevel: 0, exalt: 0 });
+  const maxTxt = getEnchantConcreteLabel(e, { ...opts, explicitLevel: 10, exalt: caps.canExalt ? 3 : 0 });
+  const tokRe = /-?\d+(?:\.\d+)?%?/g;
+  const curToks = [...curTxt.matchAll(tokRe)];
+  const minToks = [...minTxt.matchAll(tokRe)];
+  const maxToks = [...maxTxt.matchAll(tokRe)];
+  if (curToks.length === 0 || curToks.length !== minToks.length || curToks.length !== maxToks.length) {
+    return escapeHtml(curTxt);
+  }
+  let html = '';
+  let last = 0;
+  for (let i = 0; i < curToks.length; i++) {
+    const tk = curToks[i];
+    html += escapeHtml(curTxt.slice(last, tk.index));
+    last = tk.index + tk[0].length;
+    if (minToks[i][0] !== maxToks[i][0]) {
+      html += `<span class="ench-dyn-num">${escapeHtml(tk[0])}</span>`;
+    } else {
+      html += escapeHtml(tk[0]);
+    }
+  }
+  html += escapeHtml(curTxt.slice(last));
+  return html;
+}
+
+function getGemSlotEffectText(gem, slotKey, enchGuid) {
+  if (gem && gem.gemSlotDescs && gem.gemSlotDescs[slotKey]) {
+    return translateUntranslatedText(cleanText(gem.gemSlotDescs[slotKey]));
+  }
+  const ench = enchantByGuid.get(String(enchGuid));
+  if (!ench) return String(enchGuid || '');
+  const gLvl = (gem && gem.gemLvl !== undefined) ? gem.gemLvl : Math.max(0, Math.floor(((gem && gem.dropLvl) || 1) / 4));
+  return getEnchantConcreteLabel(ench, { explicitLevel: gLvl, exalt: 0, isTwoHanded: false });
+}
+
+function lookupGemFusionInfo(gemGuidA, gemGuidB) {
+  if (!gemGuidA || String(gemGuidA) === '0' || !gemGuidB || String(gemGuidB) === '0') {
+    return { state: 'incomplete', text: '' };
+  }
+  const gA = itemByGuid.get(String(gemGuidA));
+  const gB = itemByGuid.get(String(gemGuidB));
+  if (!gA || !gB || !gA.gemFam || !gB.gemFam) return { state: 'none', text: '' };
+  const fA = Number(gA.gemFam), fB = Number(gB.gemFam);
+  const found = gemFusionsList.find(f =>
+    (((fA & f.famA) !== 0 && (fB & f.famB) !== 0) || ((fB & f.famA) !== 0 && (fA & f.famB) !== 0))
+  );
+  if (!found) return { state: 'none', text: '' };
+  const lvlA = gA.gemLvl !== undefined ? gA.gemLvl : Math.max(0, Math.floor(((gA.dropLvl || 1) + 1) / 4));
+  const lvlB = gB.gemLvl !== undefined ? gB.gemLvl : Math.max(0, Math.floor(((gB.dropLvl || 1) + 1) / 4));
+  const sumLvl = Math.max(0, Math.min(10, lvlA + lvlB));
+  let text = '';
+  if (found.descL0 || found.descL10) {
+    text = interpolateResolvedText(found.descL0, found.descL5, found.descL10 || found.descL0, null, sumLvl, 0, false);
+  }
+  if (!text) text = found.descRange || found.desc || found.name || found.enDesc || '';
+  text = translateUntranslatedText(cleanText(text));
+  return { state: 'active', text, name: found.name || '' };
+}
+
+function renderFusionPreviewHtml(slotA, slotB, label) {
+  const info = lookupGemFusionInfo(cust.gems[slotA], cust.gems[slotB]);
+  if (info.state === 'active' && info.text) {
+    return { cls: 'fusion-link-bar active-fusion', html: `✦ ${label}融合效果：<strong>${escapeHtml(info.text)}</strong>` };
+  }
+  if (info.state === 'none') {
+    return { cls: 'fusion-link-bar no-fusion', html: `✦ ${label}融合链接已启用（当前两颗宝石无专属融合配方，换其他类型组合可触发融合）` };
+  }
+  return { cls: 'fusion-link-bar', html: `✦ ${label}宝石融合链接已启用（选择两颗宝石后将实时显示具体融合效果与数值）` };
+}
+
+function updateFusionPreviews() {
+  const f0 = document.getElementById('fusionPreview0');
+  if (f0) {
+    const p = renderFusionPreviewHtml(0, 1, '槽 1 + 槽 2 ');
+    f0.className = p.cls;
+    f0.innerHTML = p.html;
+  }
+  const f1 = document.getElementById('fusionPreview1');
+  if (f1) {
+    const p = renderFusionPreviewHtml(2, 3, '槽 3 + 槽 4 ');
+    f1.className = p.cls;
+    f1.innerHTML = p.html;
+  }
 }
 
 function getValidGemsForItem(it) {
@@ -3098,9 +3905,37 @@ function getValidGemsForItem(it) {
   const key = String(it.filter);
   return gemsList.filter(g => g.gemSlots && g.gemSlots[key]).map(g => {
     const eg = g.gemSlots[key];
-    const ench = enchantByGuid.get(eg);
-    return { gem: g, effect: ench ? getEnchantLabel(ench) : eg };
+    const fam = getGemFamilyInfo(g.gemFam);
+    return {
+      gem: g,
+      displayName: getDisplayItemName(g),
+      fam,
+      effect: getGemSlotEffectText(g, key, eg)
+    };
+  }).sort((a, b) => {
+    if (a.fam.order !== b.fam.order) return a.fam.order - b.fam.order;
+    if ((a.gem.dropLvl || 0) !== (b.gem.dropLvl || 0)) return (a.gem.dropLvl || 0) - (b.gem.dropLvl || 0);
+    return a.displayName.localeCompare(b.displayName, 'zh-CN');
   });
+}
+
+function renderGroupedGemOptionsHtml(validGems, selectedGuid) {
+  const groups = new Map();
+  for (const vg of validGems) {
+    const gk = vg.fam.name;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(vg);
+  }
+  let out = '';
+  for (const [grpLabel, items] of groups.entries()) {
+    out += `<optgroup label="◆ ${escapeHtml(grpLabel)}">`;
+    for (const vg of items) {
+      const sel = String(selectedGuid) === String(vg.gem.guid) ? ' selected' : '';
+      out += `<option value="${vg.gem.guid}"${sel}>${escapeHtml(vg.displayName)} ｜ ${escapeHtml(vg.effect)}</option>`;
+    }
+    out += `</optgroup>`;
+  }
+  return out;
 }
 
 function getValidTraitsForItem(it) {
@@ -3121,7 +3956,7 @@ function getValidEnchantsForItem(it, rarity, tab) {
       else { if (e.type !== 0 && e.type !== 1) return false; }
     } else return false;
     if (cust.enchSearch) {
-      const hay = (getEnchantLabel(e) + ' ' + e.id).toLowerCase();
+      const hay = (getEnchantLabel(e) + ' ' + (e.desc || '') + ' ' + (e.enDesc || '') + ' ' + e.id).toLowerCase();
       if (!hay.includes(cust.enchSearch)) return false;
     }
     return true;
@@ -3144,11 +3979,12 @@ function renderInspector() {
   let html = '';
 
   // 1. Authentic In-Game Tooltip Card (Name + Type + Stats + Inherent + Unique/Ring Effects)
+  const dispItemName = getDisplayItemName(it);
   html += `<div class="tooltip-card rar-${curRar}">
     <div>
-      <div class="det-name r${curRar}">${escapeHtml(it.name)}</div>
-      ${it.enName && it.enName !== it.name ? `<div style="font-size:11.5px;color:var(--stone);margin-top:2px">${escapeHtml(it.enName)}</div>` : ''}
-      <div class="det-subtitle">${escapeHtml(subType)}${dmgSchool ? ' ｜ ' + dmgSchool : ''}${it.maxUpg > 0 ? ` ｜ <span id="statsLvlLabel">Lv.${Math.max(1, cust.upgradeLevel)}</span>` : ''}</div>
+      <div class="det-name r${curRar}">${escapeHtml(dispItemName)}</div>
+      ${it.enName && it.enName !== dispItemName ? `<div style="font-size:11.5px;color:var(--stone);margin-top:2px">${escapeHtml(it.enName)}</div>` : ''}
+      <div class="det-subtitle">${escapeHtml(subType)}${dmgSchool ? ' ｜ ' + dmgSchool : ''}${it.cat === 'gem' ? ' ｜ ' + escapeHtml(getGemFamilyInfo(it.gemFam).name) : ''}${it.maxUpg > 0 ? ` ｜ <span id="statsLvlLabel">Lv.${Math.max(1, cust.upgradeLevel)}</span>` : ''}</div>
     </div>
     <div class="det-badges">
       ${ci ? `<span class="badge cls">${escapeHtml(ci.factionName)} · ${escapeHtml(ci.className)}</span>` : ''}
@@ -3186,10 +4022,9 @@ function renderInspector() {
   if (it.cat === 'gem' && it.gemSlots) {
     const entries = Object.entries(it.gemSlots);
     if (entries.length > 0) {
-      html += `<div class="panel-card"><div class="panel-title"><span>各部位镶嵌铭文</span></div><div class="gem-table">`;
+      html += `<div class="panel-card"><div class="panel-title"><span>各部位镶嵌铭文（精确数值）</span><span style="font-size:11px;color:var(--stone);font-weight:400">${escapeHtml(getGemFamilyInfo(it.gemFam).name)}</span></div><div class="gem-table">`;
       for (const [st, eg] of entries) {
-        const eObj = enchantByGuid.get(eg);
-        html += `<div class="gem-row"><span class="gem-slot-k">${SECONDARY_LABELS[st] || ('部位' + st)}</span><span class="gem-slot-v">${escapeHtml(eObj ? getEnchantLabel(eObj) : eg)}</span></div>`;
+        html += `<div class="gem-row"><span class="gem-slot-k">${SECONDARY_LABELS[st] || ('部位' + st)}</span><span class="gem-slot-v">${escapeHtml(getGemSlotEffectText(it, st, eg))}</span></div>`;
       }
       html += `</div></div>`;
     }
@@ -3225,7 +4060,22 @@ function renderInspector() {
       : Math.max(0, Math.min(Math.floor(activeGemSlots / 2), cust.fusionLinks));
 
     html += `<div class="panel-card">
-      <div class="panel-title"><span>非固定属性锻造工坊</span><span style="font-size:11px;color:var(--stone);font-weight:400">当前版本合理范围</span></div>`;
+      <div class="panel-title"><span>${selectedCloneSource ? '背包装备 · 克隆改装工坊' : '非固定属性锻造工坊'}</span><span style="font-size:11px;color:var(--stone);font-weight:400">${selectedCloneSource ? '生成新副本 · 不影响原装备' : '当前版本合理范围'}</span></div>`;
+
+    if (selectedCloneSource) {
+      const clonedRunesDisp = (cust.weaponRunes || []).filter(g => g && String(g) !== '0');
+      html += `<div class="clone-banner">
+        <div class="clone-banner-head">
+          <span class="clone-banner-title">📋 基于【${escapeHtml(selectedCloneSource.sourceLabel)}】克隆改装</span>
+          <button class="chip-btn" id="btnExitCloneMode" style="padding:1px 7px;font-size:10.5px">退出克隆</button>
+        </div>
+        <div style="font-size:11px;color:var(--ivory-dim);line-height:1.45">已完整复制原装备的等级、品质、特质、宝石与附魔词条。修改完成后将作为<strong style="color:#9ce6be">全新装备直接生成到背包</strong>，原装备完好无损。</div>
+        ${clonedRunesDisp.length > 0 ? `<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#c9b4f0;cursor:pointer;margin-top:2px">
+          <input type="checkbox" id="chkKeepClonedRunes" ${cust.keepClonedRunes ? 'checked' : ''} style="accent-color:var(--whisper)">
+          <span>保留原武器符文：${escapeHtml(clonedRunesDisp.map(g => resolveItemName(g)).join(' / '))}</span>
+        </label>` : ''}
+      </div>`;
+    }
 
     if (it.uniq) {
       html += `<div style="font-size:12px;color:var(--r-gold)">传奇唯一器物保留原版铭文，可调整等级、特质与宝石。</div>`;
@@ -3300,16 +4150,13 @@ function renderInspector() {
       html += `<div style="display:flex;flex-direction:column;gap:5px">`;
       for (let s = 0; s < activeGemSlots; s++) {
         html += `<select class="styled-select gem-select" data-slot="${s}">
-          <option value="0">— 宝石槽 ${s + 1}：空 —</option>`;
-        for (const vg of validGems) {
-          const sel = String(cust.gems[s]) === String(vg.gem.guid) ? ' selected' : '';
-          html += `<option value="${vg.gem.guid}"${sel}>${escapeHtml(vg.gem.name)} ｜ ${escapeHtml(vg.effect)}</option>`;
-        }
-        html += `</select>`;
+          <option value="0">— 宝石槽 ${s + 1}：空 —</option>${renderGroupedGemOptionsHtml(validGems, cust.gems[s])}</select>`;
         if (s === 1 && effectiveLinks >= 1) {
-          html += `<div class="fusion-link-bar">✦ 槽 1 + 槽 2 宝石融合链接已启用（镶嵌两颗宝石后自动计算融合效果）</div>`;
+          const fp0 = renderFusionPreviewHtml(0, 1, '槽 1 + 槽 2 ');
+          html += `<div class="${fp0.cls}" id="fusionPreview0">${fp0.html}</div>`;
         } else if (s === 3 && effectiveLinks >= 2) {
-          html += `<div class="fusion-link-bar">✦ 槽 3 + 槽 4 宝石融合链接已启用（镶嵌两颗宝石后自动计算融合效果）</div>`;
+          const fp1 = renderFusionPreviewHtml(2, 3, '槽 3 + 槽 4 ');
+          html += `<div class="${fp1.cls}" id="fusionPreview1">${fp1.html}</div>`;
         }
       }
       html += `</div></div>`;
@@ -3331,19 +4178,22 @@ function renderInspector() {
           </div>` : ''}
         </div>`;
 
+      const is2hItem = Boolean(it.hand === 2);
       for (let idx = 0; idx < cust.enchants.length; idx++) {
         const ce = cust.enchants[idx];
         const eObj = enchantByGuid.get(ce.guid);
-        const isCurse = ce.type === 2;
-        html += `<div class="slot-box">
-          <div class="slot-head">
-            <span class="slot-text${isCurse ? ' curse' : ''}">${isCurse ? '[诅咒] ' : ''}${escapeHtml(eObj ? getEnchantLabel(eObj) : ce.guid)}</span>
-            <button class="rm-btn" data-rm="${idx}">移除</button>
-          </div>
-          <div class="row" style="font-size:11px;color:var(--ivory-dim)">
+        const caps = getEnchantCapabilities(eObj);
+        const isCurse = ce.type === 2 || caps.isCurse;
+        if (!caps.canExalt && ce.exalt !== 0) ce.exalt = 0;
+        const concreteHtml = eObj
+          ? getEnchantConcreteHtml(eObj, { itemLevel: Math.max(1, cust.upgradeLevel), quality: ce.quality, exalt: ce.exalt, isTwoHanded: is2hItem })
+          : escapeHtml(ce.guid);
+        let ctrlRowHtml = '';
+        if (caps.canQuality && caps.canExalt) {
+          ctrlRowHtml = `<div class="row" style="font-size:11px;color:var(--ivory-dim)">
             <span>数值品质</span>
             <input type="range" class="eq-slider" data-idx="${idx}" min="0" max="100" value="${ce.quality}" style="flex:1;accent-color:var(--brass-hi)">
-            <span style="min-width:34px;color:var(--brass-hi);font-weight:700">${ce.quality}%</span>
+            <span class="eq-val-lbl" style="min-width:34px;color:var(--brass-hi);font-weight:700">${ce.quality}%</span>
             <span>升华</span>
             <select class="ex-select" data-idx="${idx}" style="background:#070b0e;color:var(--ivory);border:1px solid var(--brass-line);padding:1px 4px;font-size:11px">
               <option value="0" ${ce.exalt===0?'selected':''}>0阶</option>
@@ -3351,7 +4201,38 @@ function renderInspector() {
               <option value="2" ${ce.exalt===2?'selected':''}>2阶</option>
               <option value="3" ${ce.exalt===3?'selected':''}>3阶(满)</option>
             </select>
+          </div>`;
+        } else if (caps.canQuality && !caps.canExalt) {
+          ctrlRowHtml = `<div class="row" style="font-size:11px;color:var(--ivory-dim)">
+            <span title="${isCurse ? '品质越高，诅咒惩罚越轻' : '随装备等级与数值品质浮动'}">数值品质</span>
+            <input type="range" class="eq-slider" data-idx="${idx}" min="0" max="100" value="${ce.quality}" style="flex:1;accent-color:var(--brass-hi)">
+            <span class="eq-val-lbl" style="min-width:34px;color:var(--brass-hi);font-weight:700">${ce.quality}%</span>
+            <span class="slot-fixed-tag">${isCurse ? '诅咒不可升华' : '不可升华'}</span>
+          </div>`;
+        } else if (!caps.canQuality && caps.canExalt) {
+          ctrlRowHtml = `<div class="row" style="font-size:11px;color:var(--ivory-dim);justify-content:space-between">
+            <span class="slot-fixed-tag">固定基础值</span>
+            <div class="row" style="gap:5px">
+              <span>升华</span>
+              <select class="ex-select" data-idx="${idx}" style="background:#070b0e;color:var(--ivory);border:1px solid var(--brass-line);padding:1px 4px;font-size:11px">
+                <option value="0" ${ce.exalt===0?'selected':''}>0阶</option>
+                <option value="1" ${ce.exalt===1?'selected':''}>1阶</option>
+                <option value="2" ${ce.exalt===2?'selected':''}>2阶</option>
+                <option value="3" ${ce.exalt===3?'selected':''}>3阶(满)</option>
+              </select>
+            </div>
+          </div>`;
+        } else {
+          ctrlRowHtml = `<div class="row" style="font-size:11px;color:var(--stone)">
+            <span class="slot-fixed-tag">${isCurse ? '固定诅咒 · 不可升华' : '固定数值 · 不可升华'}</span>
+          </div>`;
+        }
+        html += `<div class="slot-box">
+          <div class="slot-head">
+            <span class="slot-text${isCurse ? ' curse' : ''}" id="enchSlotText_${idx}">${isCurse ? '[诅咒] ' : ''}${concreteHtml}</span>
+            <button class="rm-btn" data-rm="${idx}">移除</button>
           </div>
+          ${ctrlRowHtml}
         </div>`;
       }
 
@@ -3380,10 +4261,17 @@ function renderInspector() {
 
     const legalWarns = computeForgeLegalityWarnings(it, activeGemSlots);
     html += `<div id="forgeLegalityHost">${renderForgeLegalityHtml(legalWarns)}</div>`;
-    html += `<div class="row" style="margin-top:6px">
-      <button class="btn-primary" id="btnDropCustom">锻造并掉落脚下光点</button>
-      <button class="btn-secondary" id="btnInvCustom">直接入包</button>
-    </div></div>`;
+    if (selectedCloneSource) {
+      html += `<div class="row" style="margin-top:6px">
+        <button class="btn-primary" id="btnInvCustom">✨ 确认修改并生成到背包（不影响原装备）</button>
+        <button class="btn-secondary" id="btnDropCustom">掉落脚下</button>
+      </div></div>`;
+    } else {
+      html += `<div class="row" style="margin-top:6px">
+        <button class="btn-primary" id="btnDropCustom">锻造并掉落脚下光点</button>
+        <button class="btn-secondary" id="btnInvCustom">直接入包</button>
+      </div></div>`;
+    }
   }
 
   ins.innerHTML = html;
@@ -3412,15 +4300,56 @@ function bindInspectorEvents() {
     b.addEventListener('click', () => {
       const nr = Number(b.dataset.r);
       if (cust.rarity !== nr) {
+        const prev = cust.rarity;
         cust.rarity = nr;
-        cust.gemSlotCount = (nr === 0) ? 4 : 0; // Vanilla PTR: enchanted Blue/Purple removes gem slots (0); user can still override 1..4 with warning!
-        cust.fusionLinks = (nr === 0) ? 2 : 0;
-        cust.enchants = [];
+        if (nr === 0) {
+          cust.gemSlotCount = 4;
+          cust.fusionLinks = 2;
+          cust.enchants = [];
+        } else {
+          if (prev === 0) {
+            cust.gemSlotCount = 0;
+            cust.fusionLinks = 0;
+          }
+          if (nr === 1) {
+            cust.enchants = cust.enchants.filter(e => e.type === 0);
+          }
+        }
         cust.enchTab = 'pos';
         renderInspector();
       }
     });
   });
+
+  const btnExitClone = document.getElementById('btnExitCloneMode');
+  if (btnExitClone) {
+    btnExitClone.addEventListener('click', () => {
+      selectedCloneSource = null;
+      cust.weaponRunes = [];
+      cust.keepClonedRunes = false;
+      renderInspector();
+      if (activeCat === 'bag_modify') renderCenter();
+    });
+  }
+  const chkKeepRunes = document.getElementById('chkKeepClonedRunes');
+  if (chkKeepRunes) {
+    chkKeepRunes.addEventListener('change', () => { cust.keepClonedRunes = chkKeepRunes.checked; });
+  }
+
+  const refreshActiveEnchantTexts = () => {
+    const is2hItem = Boolean(it && it.hand === 2);
+    for (let idx = 0; idx < cust.enchants.length; idx++) {
+      const el = document.getElementById('enchSlotText_' + idx);
+      if (!el) continue;
+      const ce = cust.enchants[idx];
+      const eObj = enchantByGuid.get(ce.guid);
+      const isCurse = ce.type === 2 || (eObj && Number(eObj.type) === 2);
+      const htmlTxt = eObj
+        ? getEnchantConcreteHtml(eObj, { itemLevel: Math.max(1, cust.upgradeLevel), quality: ce.quality, exalt: ce.exalt, isTwoHanded: is2hItem })
+        : escapeHtml(ce.guid);
+      el.innerHTML = (isCurse ? '[诅咒] ' : '') + htmlTxt;
+    }
+  };
 
   const upg = document.getElementById('upgSlider');
   const syncLevelUi = (nv) => {
@@ -3438,6 +4367,7 @@ function bindInspectorEvents() {
     }
     document.querySelectorAll('[data-lvlpreset]').forEach(c => c.classList.toggle('active', Number(c.dataset.lvlpreset) === nv));
     fetchItemStats(it.guid, nv);
+    refreshActiveEnchantTexts();
     refreshForgeLegalityBox(it);
   };
   if (upg) {
@@ -3473,7 +4403,10 @@ function bindInspectorEvents() {
   });
 
   document.querySelectorAll('.gem-select').forEach(sel => {
-    sel.addEventListener('change', () => { cust.gems[Number(sel.dataset.slot)] = sel.value === '0' ? 0 : sel.value; });
+    sel.addEventListener('change', () => {
+      cust.gems[Number(sel.dataset.slot)] = sel.value === '0' ? 0 : sel.value;
+      updateFusionPreviews();
+    });
   });
 
   const tPos = document.getElementById('tabPos');
@@ -3507,18 +4440,25 @@ function bindInspectorEvents() {
   });
 
   document.querySelectorAll('.eq-slider').forEach(sl => {
-    sl.addEventListener('input', () => {
+    const onQualityChange = () => {
       const idx = Number(sl.dataset.idx);
       cust.enchants[idx].quality = Number(sl.value);
-      sl.nextElementSibling.textContent = sl.value + '%';
-    });
+      const lbl = sl.nextElementSibling;
+      if (lbl) lbl.textContent = sl.value + '%';
+      refreshActiveEnchantTexts();
+    };
+    sl.addEventListener('input', onQualityChange);
+    sl.addEventListener('change', onQualityChange);
   });
 
   document.querySelectorAll('.ex-select').forEach(sel => {
-    sel.addEventListener('change', () => {
+    const onExaltChange = () => {
       cust.enchants[Number(sel.dataset.idx)].exalt = Number(sel.value);
+      refreshActiveEnchantTexts();
       refreshForgeLegalityBox(it);
-    });
+    };
+    sel.addEventListener('change', onExaltChange);
+    sel.addEventListener('input', onExaltChange);
   });
 
   const bDC = document.getElementById('btnDropCustom');
@@ -3545,8 +4485,12 @@ async function doSpawn(mode, customize) {
     traitGuid: customize ? (cust.traitGuid || 0) : 0,
     gemSlotCount: customize ? activeGemSlots : 0,
     fusionLinks: customize ? effectiveLinks : -1,
-    enchantments: customize ? cust.enchants.map(e => ({ guid: e.guid, quality: e.quality, exalt: e.exalt })) : [],
-    gems: customize && hasGems ? cust.gems.slice(0, activeGemSlots).map(g => g || 0) : []
+    enchantments: customize ? cust.enchants.map(e => {
+      const caps = getEnchantCapabilities(enchantByGuid.get(e.guid));
+      return { guid: e.guid, quality: e.quality, exalt: caps.canExalt ? e.exalt : 0 };
+    }) : [],
+    gems: customize && hasGems ? cust.gems.slice(0, activeGemSlots).map(g => g || 0) : [],
+    weaponRunes: (customize && cust.keepClonedRunes && cust.weaponRunes && cust.weaponRunes.length > 0) ? cust.weaponRunes : []
   };
   try {
     const r = await fetch(API + '/api/spawn', {
@@ -3554,7 +4498,13 @@ async function doSpawn(mode, customize) {
       body: JSON.stringify(payload)
     });
     const d = await r.json();
-    showToast(d.message || (d.ok ? '已生成' : '生成失败'), !d.ok);
+    const okMsg = selectedCloneSource && d.ok
+      ? `✨ 改装完成！已将新「${getDisplayItemName(selectedItem)}」放入背包（原装备完好保留）`
+      : (d.message || (d.ok ? '已生成' : '生成失败'));
+    showToast(okMsg, !d.ok);
+    if (d.ok && (activeCat === 'bag_modify' || selectedCloneSource)) {
+      setTimeout(() => fetchInventoryState(false), 240);
+    }
   } catch {
     showToast('请求失败：请确认游戏已启动', true);
   }
@@ -3581,7 +4531,10 @@ function computeForgeLegalityWarnings(it, activeGemSlots) {
   const enchs = cust.enchants || [];
   const purpleCnt = enchs.filter(e => e.type === 1).length;
   const curseCnt = enchs.filter(e => e.type === 2).length;
-  const totalExalt = enchs.reduce((acc, e) => acc + (Number(e.exalt) || 0), 0);
+  const totalExalt = enchs.reduce((acc, e) => {
+    const caps = getEnchantCapabilities(enchantByGuid.get(e.guid));
+    return acc + (caps.canExalt ? (Number(e.exalt) || 0) : 0);
+  }, 0);
 
   if (rar === 0 && enchs.length > 0) {
     warns.push('普通白装原版仅含宝石槽，无法携带附魔词条');
@@ -3696,7 +4649,7 @@ function openConfirmModal({ title, message, confirmText = '确定', danger = fal
 // ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.2.3';
+const LOCAL_MOD_VERSION = '1.3.0';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {
