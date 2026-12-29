@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="wicked-token" content="">
 <title>恶意不息 · 塞利姆典籍工坊</title>
 <style>
   :root {
@@ -820,7 +821,7 @@
         </svg>
       </div>
       <div class="brand-wrap">
-        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.3.0</span></span>
+        <span class="brand-title">恶意不息 · 塞利姆典籍工坊 <span style="font-size:11px;font-weight:500;color:#bfa878;margin-left:4px" id="modVerTag">v1.3.1</span></span>
         <span class="brand-sub">F7 / Home 显隐 · 测试版专用 · 单人刷取防回档 · by 猫猫 (Gemini)</span>
       </div>
     </div>
@@ -886,6 +887,25 @@
 
 <script>
 const API = '';
+const WICKED_API_TOKEN = (() => {
+  const m = document.querySelector('meta[name="wicked-token"]');
+  return m ? (m.getAttribute('content') || '') : '';
+})();
+(() => {
+  const origFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (WICKED_API_TOKEN && method === 'POST' && (url.startsWith('/api/') || url.startsWith(window.location.origin + '/api/'))) {
+      const nextInit = { ...(init || {}) };
+      const hdrs = new Headers(nextInit.headers || {});
+      if (!hdrs.has('X-Wicked-Token')) hdrs.set('X-Wicked-Token', WICKED_API_TOKEN);
+      nextInit.headers = hdrs;
+      return origFetch(input, nextInit);
+    }
+    return origFetch(input, init);
+  };
+})();
 
 // Bespoke inline SVG heraldic crests matching the 6 Faction banners in-game
 const FACTION_SVGS = {
@@ -1719,16 +1739,25 @@ async function pollStatus() {
 
     const dot = document.getElementById('statusDot');
     const txt = document.getElementById('statusText');
+    let failedHooks = [];
+    if (st.hooks && typeof st.hooks === 'object') {
+      const hookNames = { assetLoop: '图鉴主线程', simLoop: '仿真主线程', statMult: '血量倍率', bossHud: 'Boss血条' };
+      for (const [hk, hv] of Object.entries(st.hooks)) {
+        if (hv === false) failedHooks.push(hookNames[hk] || hk);
+      }
+    }
+    const hookWarn = failedHooks.length > 0 ? ` · ⚠ ${failedHooks.join('/')}已降级` : '';
     if (st.inWorld) {
-      dot.className = 'dot ok';
-      txt.textContent = `圣城已连接 · ${st.itemCount} 典籍`;
+      dot.className = failedHooks.length > 0 ? 'dot warn' : 'dot ok';
+      txt.textContent = `圣城已连接 · ${st.itemCount} 典籍${hookWarn}`;
     } else if (st.ready) {
       dot.className = 'dot warn';
-      txt.textContent = `典籍就绪 · 进图可赐物`;
+      txt.textContent = `典籍就绪 · 进图可赐物${hookWarn}`;
     } else {
       dot.className = 'dot';
-      txt.textContent = '等待游戏加载...';
+      txt.textContent = failedHooks.length > 0 ? `等待游戏加载${hookWarn}` : '等待游戏加载...';
     }
+    txt.title = failedHooks.length > 0 ? ('检测到部分 Hook 未生效（可能是游戏已热更），已自动安全禁用对应功能：' + failedHooks.join('、')) : '';
 
     const wb = document.getElementById('warmBar');
     if (st.localizedTotal > 0 && st.localizedDone < st.localizedTotal) {
@@ -4649,7 +4678,7 @@ function openConfirmModal({ title, message, confirmText = '确定', danger = fal
 // ============================================================
 // GitHub Release Auto-Update Checker
 // ============================================================
-const LOCAL_MOD_VERSION = '1.3.0';
+const LOCAL_MOD_VERSION = '1.3.1';
 const GITHUB_REPO = 'Xavier1940/NoRestForTheWicked-InsightMod';
 
 function compareSemver(a, b) {

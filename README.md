@@ -32,11 +32,11 @@
 
 前往 [**Releases 最新版本页面**](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/latest) 直接下载对应压缩包：
 
-| 模块 | 压缩包下载（v1.3.0） | 适用场景 |
+| 模块 | 压缩包下载（v1.3.1） | 适用场景 |
 | :--- | :--- | :--- |
-| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.3.0.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInsightMod-v1.3.0.zip) | **单人国度**刷装备、洗词条、克隆改装背包装备、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
-| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.3.0.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedDifficultyLock-v1.3.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
-| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.3.0.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInfiniteLives-v1.3.0.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
+| **主修改器（含自动更新 & 崩溃保护）** | [WickedInsightMod-v1.3.1.zip（主修改器）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.1/WickedInsightMod-v1.3.1.zip) | **单人国度**刷装备、洗词条、克隆改装背包装备、调等级/货币/难度/瘟疫、全解塞利姆核心、随地召 Boss、存/换 BD |
+| **联机最高难度锁定补丁** | [WickedDifficultyLock-v1.3.1.zip（最高难度锁定）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.1/WickedDifficultyLock-v1.3.1.zip) | **单人 / 联机可用**（联机需房主与队友同装），锁定国度为最高难度 |
+| **联机瘟疫无限命数补丁** | [WickedInfiniteLives-v1.3.1.zip（瘟疫无限命数）](https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.1/WickedInfiniteLives-v1.3.1.zip) | **单人 / 联机可用**（联机需房主与队友同装），瘟疫升级挑战命数固定 `999` 永不减少 |
 
 > 💡 **多 Mod 长期无冲突兼容（`hid.dll` 通用加载架构）**：
 > - 本套件使用 **`hid.dll`** 作为无冲突通用代理加载器（完整转发系统 47 个 `HidD_*` / `HidP_*` 导出函数，并仅针对 `NoRestForTheWicked.exe` 注入）。
@@ -45,7 +45,14 @@
 
 ---
 
-## 🆕 v1.3.0 更新亮点
+## 🆕 v1.3.1 更新亮点
+
+- **本地 HTTP 安全加固**：移除 `Access-Control-Allow-Origin: *` 跨域放行，新增 `Host` 严格校验（防 DNS Rebinding）、`Origin` / `Sec-Fetch-Site` 同源校验、每次启动随机生成会话 Token（`X-Wicked-Token`）以及请求体 256KB 显式拒绝保护，杜绝玩家浏览网页时被任意网站跨域操控修改器。
+- **自动更新完整性校验与失败回滚**：`latest.json` 新增 `sha256` 校验摘要（由 [package_release.py](scripts/package_release.py) 自动生成）；`WickedUpdater.exe` 下载后强制校验 SHA256，解压逐条目防目录穿越（Zip-Slip），仅允许覆盖白名单文件，且写入前自动备份并在异常时完整回滚。
+- **彻底清除残余硬编码 RVA & Hook 降级可观测**：移除 `WickedInsightMod.cpp` 中全部 7 处硬编码 `g_gaBase + 0x...` 偏移，反射失败时安全禁用对应子功能并在 `/api/status` 与面板顶栏清晰提示具体 Hook 状态。
+- **底层安全细节清扫**：`hid.dll` 进程白名单收紧为精确文件名 `NoRestForTheWicked.exe` 并改用长度受限字符串拼接；删除遗留的 `version_proxy.cpp` / `version.def`；修正 `WickedDifficultyLock.cpp` 全量匹配守卫为严格的 `4/4` 全或无策略。
+
+### 历史更新（v1.3.0）
 
 - **全词条 / 宝石 / 宝石融合显示真实具体数值**：通过纯动态 IL2CPP 反射调用原版 `ResolveDescription`、`ModifierData::IsExaltable` 与 `GetExaltPowerBonus`，全面消除装备明细、锻造附魔、宝石选择列表与宝石融合中的 `[数值]` 占位符。
 - **锻造词条智能控件 + 数值实时高亮变动**：根据原版引擎判定自动隐藏无效控件（固定数值/诅咒不再显示无效的品质滑块或升华下拉框），拖动「装备等级」「数值品质」或切换「升华」阶数时，实际受影响的数值金色高亮并实时刷新。
@@ -87,7 +94,7 @@
 ## ✨ 核心功能一览
 
 ### 1. 内置图鉴与锻造修改器（`WickedInsightMod`）
-- **100% 动态 IL2CPP 反射适配**：热更抗性极强，减少游戏小更新导致的失效风险。
+- **动态 IL2CPP 反射适配**：核心方法与字段均优先通过 IL2CPP 反射与前缀特征解析，无硬编码 RVA，显著降低游戏小热更失效风险。
 - **游戏内悬浮面板（`F7` / `Home`）**：基于 Edge WebView2 无边框悬浮层，打开时自动阻止鼠标键盘穿透到游戏；精简系统也可直接通过浏览器访问 `http://127.0.0.1:19835`。
 - **角色等级、货币与 24 职业洞察直领**：在开放上限内自由升降人物等级，自由设定或增减金/银/铜币，实时读取并自定义发放 24 职业洞察值。
 - **全物品中英文双语图鉴 & 锻造工坊**：

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — 架构设计与源码导航手册
 
-本文档详细记录 **《恶意不息》塞利姆典籍工坊 & 联机补丁套件（v1.3.0）** 的系统架构、线程模型、IL2CPP/Quantum ECS 底层约定、完整 HTTP API 契约以及核心源码行号导航，供开发者与后续接手的 AI 快速查阅。
+本文档详细记录 **《恶意不息》塞利姆典籍工坊 & 联机补丁套件（v1.3.1）** 的系统架构、线程模型、IL2CPP/Quantum ECS 底层约定、完整 HTTP API 契约以及核心源码行号导航，供开发者与后续接手的 AI 快速查阅。
 
 ---
 
@@ -97,8 +97,8 @@ Steam 启动 NoRestForTheWicked.exe
 
 | 方法 | 路径 | 用途 | 关键参数 / 返回字段 |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | 返回 `WickedTrainerUI.html` | HTML 文档 |
-| `GET` | `/api/status` | 状态心跳 | `version`, `connected`, `itemCount`, `heroReady`, `currentClass` |
+| `GET` | `/` | 返回 `WickedTrainerUI.html`（注入本次启动随机 `wicked-token`） | HTML 文档 |
+| `GET` | `/api/status` | 状态心跳与 Hook 健康状态 | `version`, `ready`, `inWorld`, `itemCount`, `hooks` (`assetLoop`/`simLoop`/`statMult`/`bossHud`) |
 | `GET` | `/api/catalog` | 全物品图鉴 | 武器/防具/戒指/符文/宝石/耗材/芬利材料完整中英文列表 |
 | `GET` | `/api/modifiers` | 附魔词条、升华倍率、宝石家族与融合公式字典 | `enchantments[]`（含 `descRange`/`descL0`/`descL5`/`descL10`/`descL10E3`/`canQ`/`canEx`/`exOk`）, `exaltBonus[]`, `gemFamilies`, `gemFusions[]` |
 | `GET` | `/api/inventory` | **v1.3.0 穿戴与背包装备实时快照** | `inWorld`, `equipped[]`, `bag[]`（含 `itemRef`, `level`, `rarity`, `traitGuid`, `gems[]`, `enchantments[]`, `weaponRunes[]`，供克隆改装） |

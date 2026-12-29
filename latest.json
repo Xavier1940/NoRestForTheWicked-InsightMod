@@ -1,9 +1,10 @@
 {
-  "version": "1.3.0",
-  "tag_name": "v1.3.0",
-  "name": "v1.3.0 — 词条/宝石/融合全具体数值与实时变动 + 宝石分类排序 + PTR特质全汉化 + 背包装备克隆改装",
-  "html_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/tag/v1.3.0",
-  "asset_name": "WickedInsightMod-v1.3.0.zip",
-  "download_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.0/WickedInsightMod-v1.3.0.zip",
-  "body": "1. 全词条/宝石/宝石融合显示真实具体数值：通过纯动态 IL2CPP 反射接入原版 ResolveDescription、IsExaltable 与 GetExaltPowerBonus，全面消除装备明细、锻造附魔、宝石镶嵌与宝石融合中的 [数值] 占位符；\n2. 锻造附魔智能控件与实时高亮联动：按词条真实缩放能力自动隐藏无效滑块与不可升华选项（诅咒与固定机制词条不再显示无效品质/升华），拖动装备等级、数值品质或切换升华时受影响数值金色高亮实时跳动；\n3. 宝石按类型分组排序 + 实时融合效果预览：锻造宝石槽与图鉴全部按 21 种宝石家族归类并按品阶排序，槽1+2/槽3+4 实时计算并展示融合效果与具体数值；同步修复空白宝石名与符文占位名；\n4. 补全 PTR 未汉化防具/紫装特质中文翻译（同时保留英文检索能力）；\n5. 新增「背包装备 · 克隆改装」功能：实时识别角色身上穿戴与背包内所有装备，一键完整复制等级、品质、特质、宝石、附魔词条与武器符文到锻造工坊自由改装，确认后生成新装备入包，绝不影响原装备！"
+  "version": "1.3.1",
+  "tag_name": "v1.3.1",
+  "name": "v1.3.1 — 本地HTTP安全令牌防护 + 更新器SHA256校验与防穿越回滚 + 彻底清除硬编码RVA",
+  "html_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/tag/v1.3.1",
+  "asset_name": "WickedInsightMod-v1.3.1.zip",
+  "download_url": "https://github.com/Xavier1940/NoRestForTheWicked-InsightMod/releases/download/v1.3.1/WickedInsightMod-v1.3.1.zip",
+  "sha256": "9c30cbf12c5ee3118c4534caf6d8f852e7a6c14d284e8a9d97457af55fdf0ce7",
+  "body": "1. 本地 HTTP 安全加固：移除 Access-Control-Allow-Origin:* 跨域放行，新增 Host 严格校验（防 DNS Rebinding）、Origin/Sec-Fetch-Site 同源校验与每次启动随机生成的 X-Wicked-Token 会话令牌，防止任意网页跨域调用本地修改器接口；\n2. 自动更新器完整性与安全加固：latest.json 新增 sha256 摘要，WickedUpdater.exe 下载后强制校验 SHA256，解压逐条目防 Zip-Slip 路径穿越，仅允许覆盖白名单文件，写入前自动备份并在异常时回滚（持续完整保护 WickedBuilds.json）；\n3. 彻底清除残余硬编码 RVA 与 Hook 状态可视化：移除 WickedInsightMod.cpp 全部 7 处硬编码偏移回退，反射失败时安全禁用并在 /api/status 与面板顶栏显示具体 Hook 健康状态；\n4. 底层细节清扫：hid.dll 进程白名单收紧为精确文件名 NoRestForTheWicked.exe 并改用安全字符串拼接，移除遗留 version_proxy 文件，WickedDifficultyLock 严格执行 4/4 全匹配写入守卫。"
 }

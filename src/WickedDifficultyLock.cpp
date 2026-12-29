@@ -212,8 +212,8 @@ static DWORD WINAPI PatchThread(LPVOID) {
         if (addrs[i]) ++matched;
     }
 
-    if (matched < 3) {
-        LogLine("[ABORT] Only %d/4 sites matched (game build may have updated). No memory was modified.", matched);
+    if (matched < 4) {
+        LogLine("[ABORT] Only %d/4 sites matched (all-or-nothing guard; game build may have updated). No memory was modified.", matched);
         return 1;
     }
 

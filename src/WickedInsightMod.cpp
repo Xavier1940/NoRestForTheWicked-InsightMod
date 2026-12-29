@@ -15,8 +15,7 @@
 #include <condition_variable>
 #include <atomic>
 #include <algorithm>
-
-#pragma comment(lib, "ws2_32.lib")
+#include <random>
 
 // ============================================================
 // IL2CPP Reflection Types
@@ -316,7 +315,6 @@ typedef void (*fn_CoreSelectConfig)(void* frame, uint64_t hero, int32_t configIn
 typedef uint8_t (*fn_CoreSetAtSlot)(void* frame, uint64_t hero, int32_t slotIndex, int64_t coreGuid, void* methodInfo);
 typedef void (*fn_CoreSignalChanged)(void* sigObj, uint64_t hero, void* methodInfo);
 typedef void (*fn_CoreEventChanged)(void* eventsObj, uint64_t hero, void* methodInfo);
-typedef int64_t (*fn_SmallRefRuneToGuid)(uint16_t* smallRefPtr, void* frame, void* methodInfo);
 typedef int32_t (*fn_FrameSafeDestroy)(void* frame, uint64_t entity, void* methodInfo);
 typedef uint8_t (*fn_FrameDestroyPending)(void* frame, uint64_t entity, void* methodInfo);
 typedef Il2CppString* (*fn_FrameFindAssetName)(void* frame, int64_t assetGuid, void* methodInfo);
@@ -526,7 +524,11 @@ static fn_CoreSelectConfig g_fnCoreSelectConfig = nullptr;
 static fn_CoreSetAtSlot g_fnCoreSetAtSlot = nullptr;
 static fn_CoreSignalChanged g_fnCoreSignalChanged = nullptr;
 static fn_CoreEventChanged g_fnCoreEventChanged = nullptr;
-static fn_SmallRefRuneToGuid g_fnSmallRefRuneToGuid = nullptr;
+static std::atomic<bool> g_hookOkAssetLoop{false};
+static std::atomic<bool> g_hookOkSimLoop{false};
+static std::atomic<bool> g_hookOkStatMult{false};
+static std::atomic<bool> g_hookOkBossHud{false};
+static std::string g_httpToken;
 
 // Live Plague / Pestilence Level Snapshot & Job Queue
 struct PlagueStateSnapshot {
@@ -1209,7 +1211,7 @@ struct EnchantRecord {
 };
 
 struct StatEnumEntry {
-    int32_t value;
+    int32_t value = 0;
     std::string name;
 };
 
@@ -3294,9 +3296,7 @@ static void ExecutePlagueLevelJobOnSimThread(void* frame, PlagueLevelJob* job) {
         reqEsc = job->setInfectionLevel;
     }
     if (reqEsc >= 1) {
-        int32_t escLvl = reqEsc;
-        if (escLvl < 1) escLvl = 1;
-        if (escLvl > 3) escLvl = 3; // PTR Escalation max is 3 (等级 1/2/3)
+        int32_t escLvl = (reqEsc > 3) ? 3 : reqEsc; // PTR Escalation max is 3 (等级 1/2/3)
         if (void* escDir = SafeGetEscalationDirector(frame)) {
             void* escState = g_fnGetEscalationState ? g_fnGetEscalationState(escDir, frame, nullptr) : nullptr;
             bool escAct = g_fnIsEscalationActive ? (g_fnIsEscalationActive(escDir, frame, nullptr) != 0) : false;
@@ -7900,12 +7900,13 @@ static std::string BuildStatusJson() {
         ic = g_items.size();
         ec = g_enchants.size();
     }
-    char buf[768];
+    char buf[960];
     snprintf(buf, sizeof(buf),
         "{\"ready\":%s,\"inWorld\":%s,\"heroEntity\":\"%llu\",\"insightMultiplier\":%.1f,"
         "\"bossHpMultiplier\":%.2f,\"enemyHpMultiplier\":%.2f,\"summonedCount\":%d,"
         "\"itemCount\":%zu,\"enchantCount\":%zu,\"localizedDone\":%d,\"localizedTotal\":%d,"
-        "\"version\":\"1.3.0\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
+        "\"hooks\":{\"assetLoop\":%s,\"simLoop\":%s,\"statMult\":%s,\"bossHud\":%s},"
+        "\"version\":\"1.3.1\",\"repo\":\"Xavier1940/NoRestForTheWicked-InsightMod\"}",
         g_catalogScanned ? "true" : "false",
         inWorld ? "true" : "false",
         (unsigned long long)hero,
@@ -7914,7 +7915,11 @@ static std::string BuildStatusJson() {
         g_enemyHpMultiplier.load(std::memory_order_relaxed),
         g_liveSummonedCount.load(std::memory_order_acquire),
         ic, ec,
-        g_localizedDone.load(), g_localizedTotal.load());
+        g_localizedDone.load(), g_localizedTotal.load(),
+        g_hookOkAssetLoop.load() ? "true" : "false",
+        g_hookOkSimLoop.load() ? "true" : "false",
+        g_hookOkStatMult.load() ? "true" : "false",
+        g_hookOkBossHud.load() ? "true" : "false");
     return buf;
 }
 
@@ -8205,14 +8210,16 @@ static std::string BuildModifiersJson() {
 // ============================================================
 static void SendHttpResponse(SOCKET sock, int code, const char* contentType, const std::string& body) {
     char header[512];
-    const char* statusText = (code == 200) ? "OK" : (code == 404 ? "Not Found" : "Bad Request");
+    const char* statusText = "Bad Request";
+    if (code == 200) statusText = "OK";
+    else if (code == 403) statusText = "Forbidden";
+    else if (code == 404) statusText = "Not Found";
+    else if (code == 413) statusText = "Payload Too Large";
     int hlen = snprintf(header, sizeof(header),
         "HTTP/1.1 %d %s\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
-        "Access-Control-Allow-Origin: *\r\n"
-        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-        "Access-Control-Allow-Headers: Content-Type\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
         "Cache-Control: no-cache\r\n"
         "Connection: close\r\n\r\n",
         code, statusText, contentType, body.size());
@@ -8223,6 +8230,54 @@ static void SendHttpResponse(SOCKET sock, int code, const char* contentType, con
         if (n <= 0) break;
         sent += (size_t)n;
     }
+}
+
+static std::string ToLowerAscii(const std::string& s) {
+    std::string out = s;
+    for (char& ch : out) {
+        if (ch >= 'A' && ch <= 'Z') ch = (char)(ch - 'A' + 'a');
+    }
+    return out;
+}
+
+static std::string GetHttpHeaderCI(const std::string& rawHeaders, const char* targetName) {
+    std::string want = ToLowerAscii(targetName);
+    size_t pos = 0;
+    // Skip request line
+    size_t firstCrlf = rawHeaders.find("\r\n");
+    if (firstCrlf == std::string::npos) return "";
+    pos = firstCrlf + 2;
+    while (pos < rawHeaders.size()) {
+        size_t eol = rawHeaders.find("\r\n", pos);
+        size_t lineEnd = (eol == std::string::npos) ? rawHeaders.size() : eol;
+        size_t colon = rawHeaders.find(':', pos);
+        if (colon != std::string::npos && colon < lineEnd) {
+            std::string key = ToLowerAscii(rawHeaders.substr(pos, colon - pos));
+            if (key == want) {
+                size_t valStart = colon + 1;
+                while (valStart < lineEnd && (rawHeaders[valStart] == ' ' || rawHeaders[valStart] == '\t')) valStart++;
+                size_t valEnd = lineEnd;
+                while (valEnd > valStart && (rawHeaders[valEnd - 1] == ' ' || rawHeaders[valEnd - 1] == '\t')) valEnd--;
+                return rawHeaders.substr(valStart, valEnd - valStart);
+            }
+        }
+        if (eol == std::string::npos) break;
+        pos = eol + 2;
+    }
+    return "";
+}
+
+static std::string GenerateSessionToken() {
+    std::random_device rd;
+    LARGE_INTEGER qpc = {};
+    QueryPerformanceCounter(&qpc);
+    uint64_t s1 = ((uint64_t)rd() << 32) ^ (uint64_t)rd() ^ (uint64_t)qpc.QuadPart ^ ((uint64_t)GetCurrentProcessId() << 16);
+    uint64_t s2 = ((uint64_t)rd() << 32) ^ (uint64_t)rd() ^ (uint64_t)GetTickCount64() ^ ((uint64_t)GetCurrentThreadId() << 8);
+    std::mt19937_64 rng(s1 ^ (s2 * 0x9E3779B97F4A7C15ULL));
+    uint64_t a = rng(), b = rng();
+    char hex[33];
+    snprintf(hex, sizeof(hex), "%016llx%016llx", (unsigned long long)a, (unsigned long long)b);
+    return std::string(hex);
 }
 
 static std::string ReadFileAll(const char* path) {
@@ -8243,11 +8298,12 @@ static void HandleHttpClient(SOCKET sock) {
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof(timeout));
     setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&timeout, sizeof(timeout));
 
+    static constexpr size_t MAX_HTTP_BODY = 256 * 1024;
     std::string req;
     char buf[4096];
     size_t headerEnd = std::string::npos;
     size_t contentLen = 0;
-    while (req.size() < 256 * 1024) {
+    while (req.size() < MAX_HTTP_BODY + 16384) {
         int n = recv(sock, buf, sizeof(buf), 0);
         if (n <= 0) break;
         req.append(buf, n);
@@ -8255,15 +8311,22 @@ static void HandleHttpClient(SOCKET sock) {
             headerEnd = req.find("\r\n\r\n");
             if (headerEnd != std::string::npos) {
                 std::string hdr = req.substr(0, headerEnd);
-                size_t cl = hdr.find("Content-Length:");
-                if (cl == std::string::npos) cl = hdr.find("content-length:");
-                if (cl != std::string::npos) contentLen = (size_t)strtoull(hdr.c_str() + cl + 15, nullptr, 10);
+                std::string clStr = GetHttpHeaderCI(hdr, "Content-Length");
+                if (!clStr.empty()) {
+                    contentLen = (size_t)strtoull(clStr.c_str(), nullptr, 10);
+                    if (contentLen > MAX_HTTP_BODY) {
+                        SendHttpResponse(sock, 413, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"Payload too large\"}");
+                        closesocket(sock);
+                        return;
+                    }
+                }
             }
         }
         if (headerEnd != std::string::npos && req.size() >= headerEnd + 4 + contentLen) break;
     }
     if (headerEnd == std::string::npos) { closesocket(sock); return; }
 
+    std::string rawHeaders = req.substr(0, headerEnd);
     std::string firstLine = req.substr(0, req.find("\r\n"));
     size_t sp1 = firstLine.find(' ');
     size_t sp2 = (sp1 != std::string::npos) ? firstLine.find(' ', sp1 + 1) : std::string::npos;
@@ -8273,10 +8336,47 @@ static void HandleHttpClient(SOCKET sock) {
     std::string fullPath = firstLine.substr(sp1 + 1, sp2 - sp1 - 1);
     std::string body = req.substr(headerEnd + 4);
 
-    if (method == "OPTIONS") {
-        SendHttpResponse(sock, 200, "text/plain", "");
+    // P0-1 Security: Validate Host header (blocks DNS rebinding)
+    std::string hostHdr = ToLowerAscii(GetHttpHeaderCI(rawHeaders, "Host"));
+    char expectedHostIp[64], expectedHostLocal[64];
+    snprintf(expectedHostIp, sizeof(expectedHostIp), "127.0.0.1:%d", TRAINER_HTTP_PORT);
+    snprintf(expectedHostLocal, sizeof(expectedHostLocal), "localhost:%d", TRAINER_HTTP_PORT);
+    if (hostHdr != expectedHostIp && hostHdr != expectedHostLocal) {
+        SendHttpResponse(sock, 403, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"Forbidden host\"}");
         closesocket(sock);
         return;
+    }
+
+    // Disallow cross-origin CORS preflight
+    if (method == "OPTIONS") {
+        SendHttpResponse(sock, 403, "text/plain", "Forbidden");
+        closesocket(sock);
+        return;
+    }
+
+    // P0-1 Security: Protect all state-mutating POST requests against arbitrary web pages / CSRF
+    if (method == "POST") {
+        std::string originHdr = ToLowerAscii(GetHttpHeaderCI(rawHeaders, "Origin"));
+        std::string allowedOrigIp = std::string("http://") + expectedHostIp;
+        std::string allowedOrigLocal = std::string("http://") + expectedHostLocal;
+        if (!originHdr.empty() && originHdr != allowedOrigIp && originHdr != allowedOrigLocal) {
+            SendHttpResponse(sock, 403, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"Cross-origin request blocked\"}");
+            closesocket(sock);
+            return;
+        }
+        std::string fetchSite = ToLowerAscii(GetHttpHeaderCI(rawHeaders, "Sec-Fetch-Site"));
+        if (!fetchSite.empty() && fetchSite != "same-origin" && fetchSite != "none") {
+            SendHttpResponse(sock, 403, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"Cross-site request blocked\"}");
+            closesocket(sock);
+            return;
+        }
+        std::string tokHdr = GetHttpHeaderCI(rawHeaders, "X-Wicked-Token");
+        bool isNativeOverlayState = (fullPath == "/api/overlay-state" && originHdr.empty() && GetHttpHeaderCI(rawHeaders, "X-Wicked-Overlay") == "1");
+        if (!isNativeOverlayState && (g_httpToken.empty() || tokHdr != g_httpToken)) {
+            SendHttpResponse(sock, 403, "application/json; charset=utf-8", "{\"ok\":false,\"message\":\"Invalid session token\"}");
+            closesocket(sock);
+            return;
+        }
     }
 
     if (method == "GET" && (fullPath == "/" || fullPath == "/index.html")) {
@@ -8284,6 +8384,11 @@ static void HandleHttpClient(SOCKET sock) {
         if (html.empty()) {
             SendHttpResponse(sock, 404, "text/plain; charset=utf-8", "WickedTrainerUI.html not found in game folder.");
         } else {
+            const std::string marker = "<meta name=\"wicked-token\" content=\"\">";
+            size_t mpos = html.find(marker);
+            if (mpos != std::string::npos && !g_httpToken.empty()) {
+                html.replace(mpos, marker.size(), "<meta name=\"wicked-token\" content=\"" + g_httpToken + "\">");
+            }
             SendHttpResponse(sock, 200, "text/html; charset=utf-8", html);
         }
     } else if (method == "GET" && fullPath == "/api/status") {
@@ -8735,8 +8840,8 @@ static void HandleHttpClient(SOCKET sock) {
             }
             if (coreCnt == 0) coreCnt = (int32_t)g_cerimCores.size();
         }
-        char buf[640];
-        snprintf(buf, sizeof(buf),
+        char profBuf[640];
+        snprintf(profBuf, sizeof(profBuf),
             "{\"ok\":true,\"inWorld\":%s,\"level\":%d,\"levelCap\":%d,"
             "\"totalCopper\":%d,\"gold\":%d,\"silver\":%d,\"copper\":%d,\"crucibleCurrency\":%d,"
             "\"cerimCoreCount\":%d,\"canUnlockAllCores\":%s,"
@@ -8747,7 +8852,7 @@ static void HandleHttpClient(SOCKET sock) {
             (tot >= 0) ? "true" : "false",
             (g_fnInventoryAddGold || g_fnTryGetHeroInvComp) ? "true" : "false",
             (g_fnTryGetLevelComp != nullptr) ? "true" : "false");
-        SendHttpResponse(sock, 200, "application/json; charset=utf-8", buf);
+        SendHttpResponse(sock, 200, "application/json; charset=utf-8", profBuf);
     } else if (method == "POST" && fullPath == "/api/cerim-cores/unlock-all") {
         UnlockAllCoresJob job;
         {
@@ -8864,7 +8969,8 @@ static DWORD WINAPI HttpServerThread(LPVOID) {
         WSACleanup();
         return 0;
     }
-    LogMsg("Local Trainer HTTP API listening on http://127.0.0.1:%d", TRAINER_HTTP_PORT);
+    g_httpToken = GenerateSessionToken();
+    LogMsg("Local Trainer HTTP API listening on http://127.0.0.1:%d (same-origin token guard active)", TRAINER_HTTP_PORT);
 
     while (!g_shutdown.load()) {
         SOCKET cli = accept(srv, nullptr, nullptr);
@@ -8882,12 +8988,20 @@ static DWORD WINAPI HttpServerThread(LPVOID) {
 // ============================================================
 // Generic Position-Independent Detour Installer
 // ============================================================
-static bool InstallDetour(void* target, void* hook, size_t stealBytes, const uint8_t* expectedPrefix, size_t expectedLen, void** outTrampoline) {
+static bool InstallDetour(const char* hookName, void* target, void* hook, size_t stealBytes, const uint8_t* expectedPrefix, size_t expectedLen, void** outTrampoline) {
     if (!target || stealBytes < 14 || stealBytes > 32) return false;
     uint8_t* src = (uint8_t*)target;
     if (expectedPrefix && expectedLen > 0 && memcmp(src, expectedPrefix, expectedLen) != 0) {
-        LogMsg("ERROR: Prologue mismatch at %p (got %02X %02X %02X %02X %02X)",
-               target, src[0], src[1], src[2], src[3], src[4]);
+        std::string expHex, gotHex;
+        char b[8];
+        for (size_t i = 0; i < expectedLen; ++i) {
+            snprintf(b, sizeof(b), "%s%02X", i ? " " : "", expectedPrefix[i]);
+            expHex += b;
+            snprintf(b, sizeof(b), "%s%02X", i ? " " : "", src[i]);
+            gotHex += b;
+        }
+        LogMsg("ERROR: Prologue mismatch on %s @ %p (expected [%s], got [%s])",
+               hookName ? hookName : "unknown", target, expHex.c_str(), gotHex.c_str());
         return false;
     }
     uint8_t* tramp = (uint8_t*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -9253,10 +9367,11 @@ static DWORD WINAPI InitThread(LPVOID) {
             }
         }
         if (ga && g_il2cpp.domain_get && g_il2cpp.domain_get_assemblies) {
-            void* mainThr = fnGetMainThread ? fnGetMainThread() : (void*)1;
+            void* mainThr = fnGetMainThread ? fnGetMainThread() : nullptr;
+            bool mainThreadReady = (!fnGetMainThread) || (mainThr != nullptr);
             size_t ac = 0;
-            const Il2CppAssembly** asms = mainThr ? g_il2cpp.domain_get_assemblies(nullptr, &ac) : nullptr;
-            if (mainThr && asms && ac >= 30 && ac < 4096) {
+            const Il2CppAssembly** asms = mainThreadReady ? g_il2cpp.domain_get_assemblies(nullptr, &ac) : nullptr;
+            if (mainThreadReady && asms && ac >= 30 && ac < 4096) {
                 if (ac == prevAc) {
                     stableTicks++;
                 } else {
@@ -9443,14 +9558,12 @@ static DWORD WINAPI InitThread(LPVOID) {
     g_fnCoreGetActiveConfig = (fn_CoreGetActiveConfig)FindMethodAnyClass("Quantum", "GetActiveCoreConfiguration", 2);
     g_fnCoreSelectConfig = (fn_CoreSelectConfig)FindMethodAnyClass("Quantum", "SelectCoreConfiguration", 3);
     g_fnCoreTryGetActiveConfig = (fn_CoreTryGetActiveConfig)FindMethodAnyClass("Quantum", "TryGetActiveCoreConfiguration", 3);
-    if (!g_fnCoreTryGetActiveConfig && g_gaBase) g_fnCoreTryGetActiveConfig = (fn_CoreTryGetActiveConfig)(g_gaBase + 0xA1D89C);
     g_fnCoreSetAtSlot = (fn_CoreSetAtSlot)FindMethodAnyClass("Quantum", "SetCoreAtSlot", 4);
-    if (!g_fnCoreSetAtSlot && g_gaBase) g_fnCoreSetAtSlot = (fn_CoreSetAtSlot)(g_gaBase + 0x3C3ECBC);
     g_fnCoreSignalChanged = (fn_CoreSignalChanged)FindNestedMethod("Quantum", "Frame", "FrameSignals", "OnCerimCoreChanged", 1);
-    if (!g_fnCoreSignalChanged && g_gaBase) g_fnCoreSignalChanged = (fn_CoreSignalChanged)(g_gaBase + 0x3AE2720);
     g_fnCoreEventChanged = (fn_CoreEventChanged)FindNestedMethod("Quantum", "Frame", "FrameEvents", "CerimCoreChanged", 1);
-    if (!g_fnCoreEventChanged && g_gaBase) g_fnCoreEventChanged = (fn_CoreEventChanged)(g_gaBase + 0x3AD8A98);
-    g_fnSmallRefRuneToGuid = (fn_SmallRefRuneToGuid)(g_gaBase + 0xA5067C);
+    LogMsg("CerimCore APIs (Dynamic): GetActive=%p Select=%p TryGetActive=%p SetAtSlot=%p Signal=%p Event=%p",
+           g_fnCoreGetActiveConfig, g_fnCoreSelectConfig, g_fnCoreTryGetActiveConfig,
+           g_fnCoreSetAtSlot, g_fnCoreSignalChanged, g_fnCoreEventChanged);
 
     g_fnBossStatsViewSetElementsCount = (fn_BossStatsViewSetElementsCount)FindMethod("Moon.Forsaken", "BossStatsView", "SetElementsCount", 1);
     g_fnBossStatsViewBlend = (fn_BossStatsViewBlend)FindMethod("Moon.Forsaken", "BossStatsView", "BossStatsViewBlend", 2);
@@ -9767,43 +9880,53 @@ static DWORD WINAPI InitThread(LPVOID) {
     void* pUpdLoads = FindMethod("", "RuntimeAssetResolutionContext", "UpdatePendingLoads", 0);
     if (pUpdLoads) {
         static const uint8_t exp2[12] = {0x48,0x89,0x5C,0x24,0x10, 0x55, 0x56, 0x57, 0x41,0x56, 0x41,0x57};
-        if (InstallDetour(pUpdLoads, (void*)Hook_UpdatePendingLoads, 17, exp2, 12, (void**)&g_origUpdatePendingLoads)) {
+        if (InstallDetour("Hook1_UpdatePendingLoads", pUpdLoads, (void*)Hook_UpdatePendingLoads, 17, exp2, 12, (void**)&g_origUpdatePendingLoads)) {
+            g_hookOkAssetLoop.store(true);
             LogMsg("Hook 1 OK: UpdatePendingLoads @ %p", pUpdLoads);
         }
+    } else {
+        LogMsg("WARN: Hook 1 target RuntimeAssetResolutionContext::UpdatePendingLoads not found");
     }
 
     // Hook 2: Quantum.CommandProcessingSystem::Update (15 bytes, Quantum Sim Main Thread)
     void* pCmdUpd = FindMethod("Quantum", "CommandProcessingSystem", "Update", 1);
     if (pCmdUpd) {
         static const uint8_t exp3[15] = {0x48,0x89,0x5C,0x24,0x08, 0x48,0x89,0x74,0x24,0x10, 0x57, 0x48,0x83,0xEC,0x20};
-        if (InstallDetour(pCmdUpd, (void*)Hook_CommandSysUpdate, 15, exp3, 15, (void**)&g_origCommandSysUpdate)) {
+        if (InstallDetour("Hook2_CommandSysUpdate", pCmdUpd, (void*)Hook_CommandSysUpdate, 15, exp3, 15, (void**)&g_origCommandSysUpdate)) {
+            g_hookOkSimLoop.store(true);
             LogMsg("Hook 2 OK: CommandProcessingSystem::Update @ %p", pCmdUpd);
         }
+    } else {
+        LogMsg("WARN: Hook 2 target CommandProcessingSystem::Update not found");
     }
 
-    // Hook 3: Quantum.StatsComponent::GetStatValue (16 bytes, Boss MaxHealth multiplier)
+    // Hook 3: Quantum.StatsComponent::GetStat (16 bytes, Boss/Enemy MaxHealth multiplier)
     {
         void* pGetStat = FindMethod("Quantum", "StatsComponent", "GetStat", 4);
-        if (!pGetStat) pGetStat = (void*)(g_gaBase + 0xA1D0A8);
         static const uint8_t exp4[16] = {0x48,0x89,0x5C,0x24,0x08, 0x57, 0x48,0x81,0xEC,0x90,0x00,0x00,0x00, 0x48,0x8B,0xFA};
-        if (pGetStat && InstallDetour(pGetStat, (void*)Hook_GetStatValue, 16, exp4, 16, (void**)&g_origGetStatValue)) {
+        if (pGetStat && InstallDetour("Hook3_StatsGetStat", pGetStat, (void*)Hook_GetStatValue, 16, exp4, 16, (void**)&g_origGetStatValue)) {
+            g_hookOkStatMult.store(true);
             LogMsg("Hook 3 OK: StatsComponent::GetStatValue @ %p (BossHpMultiplier=%.2fx, EnemyHpMultiplier=%.2fx)",
                    pGetStat, g_bossHpMultiplier.load(std::memory_order_relaxed), g_enemyHpMultiplier.load(std::memory_order_relaxed));
+        } else if (!pGetStat) {
+            LogMsg("WARN: Hook 3 target StatsComponent::GetStat not found (HP multiplier disabled)");
         }
     }
 
     // Hook 4: Moon.Forsaken.BossStatsView::UpdateHudCore (17 bytes, native Boss Health Bar for summoned Bosses)
     {
         void* pBossHud = FindMethod("Moon.Forsaken", "BossStatsView", "UpdateHudCore", 3);
-        if (!pBossHud) pBossHud = (void*)(g_gaBase + 0xB59078);
         static const uint8_t exp5[17] = {
             0x48,0x89,0x5C,0x24,0x10,
             0x48,0x89,0x74,0x24,0x18,
             0x55, 0x57, 0x41,0x56,
             0x48,0x8B,0xEC
         };
-        if (pBossHud && InstallDetour(pBossHud, (void*)Hook_BossStatsViewUpdateHudCore, 17, exp5, 17, (void**)&g_origBossStatsViewUpdateHudCore)) {
+        if (pBossHud && InstallDetour("Hook4_BossStatsViewUpdateHudCore", pBossHud, (void*)Hook_BossStatsViewUpdateHudCore, 17, exp5, 17, (void**)&g_origBossStatsViewUpdateHudCore)) {
+            g_hookOkBossHud.store(true);
             LogMsg("Hook 4 OK: BossStatsView::UpdateHudCore @ %p", pBossHud);
+        } else if (!pBossHud) {
+            LogMsg("WARN: Hook 4 target BossStatsView::UpdateHudCore not found (summoned Boss HUD patch disabled)");
         }
     }
 

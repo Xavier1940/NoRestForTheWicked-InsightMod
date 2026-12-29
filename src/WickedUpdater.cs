@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -22,6 +23,7 @@ namespace WickedUpdater
         public string HtmlUrl = "";
         public string AssetName = "";
         public string DownloadUrl = "";
+        public string Sha256 = "";
     }
 
     static class VersionHelper
@@ -118,6 +120,7 @@ namespace WickedUpdater
             info.HtmlUrl = ExtractJsonStr(json, "html_url");
             info.AssetName = ExtractJsonStr(json, "asset_name");
             info.DownloadUrl = ExtractJsonStr(json, "download_url");
+            info.Sha256 = ExtractJsonStr(json, "sha256").Trim().ToLowerInvariant();
             if (string.IsNullOrEmpty(info.HtmlUrl))
                 info.HtmlUrl = "https://github.com/" + Repo + "/releases/tag/" + tag;
             if (string.IsNullOrEmpty(info.AssetName))
@@ -713,12 +716,17 @@ namespace WickedUpdater
 
             string dlUrl = _release.DownloadUrl;
             string newVer = _release.Version;
+            string expectedSha256 = (_release.Sha256 ?? "").Trim().ToLowerInvariant();
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 string tmpRoot = Path.Combine(Path.GetTempPath(), "WickedModUpdate_" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 string zipPath = Path.Combine(tmpRoot, "update.zip");
                 string extDir = Path.Combine(tmpRoot, "extracted");
+                string backupDir = Path.Combine(tmpRoot, "backup");
+                var backedUpFiles = new List<string>();
+                var newlyCreatedFiles = new List<string>();
+                string deferredSelfNew = null;
                 try
                 {
                     Directory.CreateDirectory(tmpRoot);
@@ -742,9 +750,22 @@ namespace WickedUpdater
                         return;
                     }
 
-                    // Extract into staging folder
+                    // P0-2: Verify SHA256 integrity before extracting or touching any game file
+                    if (!string.IsNullOrEmpty(expectedSha256))
+                    {
+                        Invoke((Action)(() => _lblStatus.Text = "正在校验更新包 SHA256 完整性..."));
+                        string actualSha256 = ComputeFileSha256(zipPath);
+                        if (!actualSha256.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+                        {
+                            TryDelete(zipPath);
+                            FinishWithError("更新包 SHA256 校验失败，已拒绝安装（当前游戏目录未被改动）！\r\n期望：" + expectedSha256 + "\r\n实际：" + actualSha256);
+                            return;
+                        }
+                    }
+
+                    // P0-2: Safe Zip extraction with Zip-Slip path traversal protection
                     Directory.CreateDirectory(extDir);
-                    ZipFile.ExtractToDirectory(zipPath, extDir);
+                    SafeExtractZip(zipPath, extDir);
 
                     // Find actual root containing WickedInsightMod.dll or version.dll
                     string payloadRoot = FindPayloadRoot(extDir);
@@ -805,14 +826,54 @@ namespace WickedUpdater
                     }
 
                     string selfExeName = Path.GetFileName(Application.ExecutablePath);
-                    string deferredSelfNew = null;
+                    Directory.CreateDirectory(backupDir);
 
+                    // P0-2: Strict whitelist of allowed release files (NEVER touch WickedBuilds.json or third-party DLLs)
+                    var allowedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        "hid.dll",
+                        "WickedInsightMod.dll",
+                        "WickedTrainerOverlay.exe",
+                        "WickedTrainerUI.html",
+                        "WickedUpdater.exe",
+                        "version.txt",
+                        "使用说明.txt",
+                        "开关修改器.bat",
+                        "检查更新.bat"
+                    };
+
+                    var pendingCopies = new List<KeyValuePair<string, string>>();
                     foreach (string srcFile in Directory.GetFiles(payloadRoot, "*", SearchOption.TopDirectoryOnly))
                     {
                         string fname = Path.GetFileName(srcFile);
-                        // NEVER overwrite user saved builds!
+                        if (!allowedFiles.Contains(fname)) continue;
                         if (fname.Equals("WickedBuilds.json", StringComparison.OrdinalIgnoreCase)) continue;
+                        pendingCopies.Add(new KeyValuePair<string, string>(srcFile, fname));
+                    }
 
+                    if (pendingCopies.Count == 0)
+                    {
+                        throw new InvalidOperationException("更新包中未找到合法的修改器白名单文件，已中止安装。");
+                    }
+
+                    // Step A: Back up existing target files before overwriting so any failure can cleanly roll back
+                    foreach (var pair in pendingCopies)
+                    {
+                        string fname = pair.Value;
+                        if (fname.Equals(selfExeName, StringComparison.OrdinalIgnoreCase)) continue;
+                        string dstFile = Path.Combine(_appDir, fname);
+                        if (File.Exists(dstFile))
+                        {
+                            File.Copy(dstFile, Path.Combine(backupDir, fname), true);
+                            backedUpFiles.Add(fname);
+                        }
+                    }
+
+                    // Step B: Copy whitelisted files into game directory
+                    foreach (var pair in pendingCopies)
+                    {
+                        string srcFile = pair.Key;
+                        string fname = pair.Value;
                         string dstFile = Path.Combine(_appDir, fname);
                         if (fname.Equals(selfExeName, StringComparison.OrdinalIgnoreCase))
                         {
@@ -821,14 +882,22 @@ namespace WickedUpdater
                         }
                         else
                         {
+                            bool existed = File.Exists(dstFile);
                             File.Copy(srcFile, dstFile, true);
+                            if (!existed) newlyCreatedFiles.Add(fname);
                         }
                     }
 
                     // Write updated version.txt
                     if (!string.IsNullOrEmpty(newVer))
                     {
-                        File.WriteAllText(Path.Combine(_appDir, "version.txt"), newVer + "\r\n", Encoding.UTF8);
+                        string verPath = Path.Combine(_appDir, "version.txt");
+                        if (!backedUpFiles.Contains("version.txt") && File.Exists(verPath))
+                        {
+                            File.Copy(verPath, Path.Combine(backupDir, "version.txt"), true);
+                            backedUpFiles.Add("version.txt");
+                        }
+                        File.WriteAllText(verPath, newVer + "\r\n", Encoding.UTF8);
                     }
 
                     // If WickedUpdater.exe itself had an update, spawn a tiny deferred swap script on exit
@@ -865,13 +934,84 @@ namespace WickedUpdater
                 }
                 catch (Exception ex)
                 {
-                    FinishWithError("安装更新时出错：" + ex.Message);
+                    // P0-2: Roll back any partially copied files from backup on error
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(deferredSelfNew)) TryDelete(deferredSelfNew);
+                        foreach (string created in newlyCreatedFiles)
+                        {
+                            TryDelete(Path.Combine(_appDir, created));
+                        }
+                        foreach (string fname in backedUpFiles)
+                        {
+                            string bak = Path.Combine(backupDir, fname);
+                            if (File.Exists(bak))
+                            {
+                                File.Copy(bak, Path.Combine(_appDir, fname), true);
+                            }
+                        }
+                    }
+                    catch { }
+                    FinishWithError("安装更新时出错（已自动回滚原文件）：" + ex.Message);
                 }
                 finally
                 {
                     try { if (Directory.Exists(tmpRoot)) Directory.Delete(tmpRoot, true); } catch { }
                 }
             });
+        }
+
+        private static string ComputeFileSha256(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var fs = File.OpenRead(path))
+            {
+                byte[] hash = sha.ComputeHash(fs);
+                var sb = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private static void SafeExtractZip(string zipPath, string destDir)
+        {
+            string fullDest = Path.GetFullPath(destDir);
+            if (!fullDest.EndsWith(Path.DirectorySeparatorChar.ToString()))
+                fullDest += Path.DirectorySeparatorChar;
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    string rawName = entry.FullName ?? "";
+                    if (string.IsNullOrEmpty(rawName)) continue;
+                    if (rawName.IndexOf(':') >= 0 || Path.IsPathRooted(rawName))
+                        throw new InvalidOperationException("更新包包含非法绝对路径条目（" + rawName + "），已拒绝解压。");
+
+                    string norm = rawName.Replace('/', Path.DirectorySeparatorChar);
+                    string[] parts = norm.Split(new[] { Path.DirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string seg in parts)
+                    {
+                        if (seg == "..")
+                            throw new InvalidOperationException("更新包包含目录穿越条目（" + rawName + "），已拒绝解压。");
+                    }
+
+                    string targetPath = Path.GetFullPath(Path.Combine(fullDest, norm));
+                    if (!targetPath.StartsWith(fullDest, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("更新包条目路径越界（" + rawName + "），已拒绝解压。");
+
+                    if (rawName.EndsWith("/") || rawName.EndsWith("\\"))
+                    {
+                        Directory.CreateDirectory(targetPath);
+                    }
+                    else
+                    {
+                        string parentDir = Path.GetDirectoryName(targetPath);
+                        if (!string.IsNullOrEmpty(parentDir)) Directory.CreateDirectory(parentDir);
+                        entry.ExtractToFile(targetPath, true);
+                    }
+                }
+            }
         }
 
         private static string FindPayloadRoot(string extDir)
@@ -937,7 +1077,7 @@ namespace WickedUpdater
                 }
             }
             catch { }
-            return "1.3.0";
+            return "1.3.1";
         }
 
         private static void RunSingleInstanceUi(string appDir, string localVer, int gamePid, bool crashRecovery, ReleaseInfo preloaded, string preError)

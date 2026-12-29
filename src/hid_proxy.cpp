@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cstdio>
 #include <cstring>
 #include <cctype>
 
@@ -9,7 +10,9 @@
 // Author: 猫猫 (Gemini)
 
 static HMODULE g_realHid = nullptr;
-extern "C" FARPROC g_hidProcs[47] = {0};
+extern "C" {
+    FARPROC g_hidProcs[47] = {0};
+}
 
 static const char* g_hidNames[47] = {
     "HidD_FlushQueue",
@@ -64,9 +67,11 @@ static const char* g_hidNames[47] = {
 static void EnsureRealHidLoaded() {
     if (g_realHid) return;
     char sysDir[MAX_PATH] = {0};
-    GetSystemDirectoryA(sysDir, MAX_PATH);
-    strcat(sysDir, "\\hid.dll");
-    g_realHid = LoadLibraryA(sysDir);
+    UINT len = GetSystemDirectoryA(sysDir, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH - 10) return;
+    char hidPath[MAX_PATH] = {0};
+    snprintf(hidPath, sizeof(hidPath), "%s\\hid.dll", sysDir);
+    g_realHid = LoadLibraryA(hidPath);
     if (g_realHid) {
         for (int i = 0; i < 47; ++i) {
             g_hidProcs[i] = GetProcAddress(g_realHid, g_hidNames[i]);
@@ -134,22 +139,22 @@ static bool IsTargetGameExe(const char* exePath) {
     for (size_t i = 0; base[i] && i + 1 < MAX_PATH; ++i) {
         lower[i] = (char)tolower((unsigned char)base[i]);
     }
-    return strstr(lower, "norestforthewicked") != nullptr;
+    return strcmp(lower, "norestforthewicked.exe") == 0;
 }
 
 static void LaunchUpdaterWatchdog(const char* dir) {
     char insightPath[MAX_PATH] = {0};
-    strcpy(insightPath, dir);
-    strcat(insightPath, "WickedInsightMod.dll");
+    int n1 = snprintf(insightPath, sizeof(insightPath), "%sWickedInsightMod.dll", dir);
+    if (n1 <= 0 || n1 >= (int)sizeof(insightPath)) return;
     if (GetFileAttributesA(insightPath) == INVALID_FILE_ATTRIBUTES) return;
 
     char updaterPath[MAX_PATH] = {0};
-    strcpy(updaterPath, dir);
-    strcat(updaterPath, "WickedUpdater.exe");
+    int n2 = snprintf(updaterPath, sizeof(updaterPath), "%sWickedUpdater.exe", dir);
+    if (n2 <= 0 || n2 >= (int)sizeof(updaterPath)) return;
     if (GetFileAttributesA(updaterPath) == INVALID_FILE_ATTRIBUTES) return;
 
     char cmdLine[MAX_PATH * 2] = {0};
-    wsprintfA(cmdLine, "\"%s\" --watchdog --pid %lu", updaterPath, (unsigned long)GetCurrentProcessId());
+    snprintf(cmdLine, sizeof(cmdLine), "\"%s\" --watchdog --pid %lu", updaterPath, (unsigned long)GetCurrentProcessId());
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof(si));
@@ -169,7 +174,7 @@ static DWORD WINAPI LoadModThread(LPVOID) {
     if (!IsTargetGameExe(exePath)) return 0;
 
     char dir[MAX_PATH] = {0};
-    strcpy(dir, exePath);
+    snprintf(dir, sizeof(dir), "%s", exePath);
     char* slash = strrchr(dir, '\\');
     if (slash) *(slash + 1) = '\0';
 
@@ -185,9 +190,8 @@ static DWORD WINAPI LoadModThread(LPVOID) {
     };
     for (int i = 0; i < 4; ++i) {
         char path[MAX_PATH] = {0};
-        strcpy(path, dir);
-        strcat(path, mods[i]);
-        if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+        int n = snprintf(path, sizeof(path), "%s%s", dir, mods[i]);
+        if (n > 0 && n < (int)sizeof(path) && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
             LoadLibraryA(path);
         }
     }

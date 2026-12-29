@@ -311,6 +311,7 @@ namespace WickedTrainerOverlay
                     var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:19835/api/overlay-state");
                     req.Method = "POST";
                     req.ContentType = "application/json";
+                    req.Headers["X-Wicked-Overlay"] = "1";
                     req.Timeout = 400;
                     byte[] body = Encoding.UTF8.GetBytes(visible ? "{\"visible\":true}" : "{\"visible\":false}");
                     req.ContentLength = body.Length;
@@ -354,7 +355,7 @@ namespace WickedTrainerOverlay
             }
         }
 
-        private void UpdateBounds()
+        private new void UpdateBounds()
         {
             if (_ctrl == null) return;
             _ctrl.put_Bounds(new RECT { Left = 0, Top = 0, Right = ClientSize.Width, Bottom = ClientSize.Height });
